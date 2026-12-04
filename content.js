@@ -368,7 +368,24 @@
     const root = dialogs[0] ?? document.querySelector("main, [role='main']") ?? document;
     const articles = [...root.querySelectorAll('article, [role="article"]')].filter(visible);
     // Reel players need not use <article> or link back to their own permalink.
-    const scopes = articles.length ? articles : hasMedia(root) ? [root] : [];
+    let scopes = articles;
+    if (!scopes.length && hasMedia(root)) {
+      let scope = root;
+      const videos = [...root.querySelectorAll("video")];
+      if (videos.length > 1) {
+        const onscreen = videos.filter(visible);
+        if (onscreen.length !== 1) return null;
+        scope = onscreen[0];
+        // Instagram preloads sibling DIV players in the same main. Stop below
+        // their shared ancestor so hidden reels' permalinks cannot identify this
+        // player. Retain all identity links and bookmark guards within it.
+        while (scope.parentElement && scope.parentElement !== root &&
+            scope.parentElement.querySelectorAll("video").length === 1) {
+          scope = scope.parentElement;
+        }
+      }
+      scopes = [scope];
+    }
     const candidates = scopes.map(scope => {
       const links = [...scope.querySelectorAll("a[href]")].filter(anchor =>
         anchor.origin === location.origin && permalink.test(anchor.pathname));
