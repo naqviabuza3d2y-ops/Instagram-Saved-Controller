@@ -157,13 +157,23 @@ async function fixture(options = {}) {
         article.append(anchor);
       }
       const image = new BookmarkElement(articleConfig.reelPlayer ? "video" : "img", 400, 500);
-      media.push(image);
       bookmarkRoot.append(article);
       if (articleConfig.reelPlayer) {
+        media.push(image);
         const player = new BookmarkElement("div", 400, 500);
         player.append(image);
         article.append(player);
+      } else if (articleConfig.videoCarousel) {
+        const slides = new BookmarkElement("div", 400, 500);
+        for (const top of [100, 1000]) {
+          const slide = new BookmarkElement("video", 400, 500);
+          slide.top = top;
+          slides.append(slide);
+          media.push(slide);
+        }
+        article.append(slides);
       } else {
+        media.push(image);
         article.append(image);
       }
       if (options.offscreen) image.top = 1000;
@@ -531,6 +541,31 @@ function reelPlayers(bookmark = {}, active = {}) {
     }))
   ];
 }
+
+test("Unsave finds the shared bookmark outside a post carousel's video slides", async () => {
+  const f = await fixture({ url: "https://www.instagram.com/p/a/", noArticle: true,
+    videoCarousel: true, bookmarks: [{ saved: true, icon: true }] });
+  await f.action("unsaved");
+  await f.tick(320);
+  assert.equal(f.clicks, 1);
+  assert.equal(f.bookmarkControls[0].saved, false);
+  assert.equal(f.count("decision"), 1);
+});
+
+test("An adjacent reel's Save icon cannot confirm a failed click during a scroll", async () => {
+  const f = await fixture({ articles: reelPlayers({ changeOnClick: false }) });
+  await f.action("unsaved");
+  assert.equal(f.clicks, 1);
+  // The next player enters the viewport before Instagram updates the URL.
+  for (const [player, top] of [[f.bookmarkArticles[0], -1000], [f.bookmarkArticles[1], 100]]) {
+    const reposition = node => { node.top = top; node.children.forEach(reposition); };
+    reposition(player);
+  }
+  await f.tick(4000);
+  assert.equal(f.bookmarkControls[0].saved, true);
+  assert.equal(f.count("decision"), 0);
+  assert.match(f.element("status").textContent, /Couldn’t verify the bookmark changed/);
+});
 
 for (const saved of [true, false]) {
   test((saved ? "Unsave isolates" : "Manual unsave is verified in") + " the visible reel despite hidden preloads", async () => {
