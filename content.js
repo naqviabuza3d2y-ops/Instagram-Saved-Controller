@@ -471,6 +471,9 @@
 
   function availableMedia(check) {
     if (!check || check !== detection || check.page !== location.href || check.reporting) return false;
+    // Detection on a non-permalink is authorized only for a queued creator redirect.
+    // Its avatar, grid, and videos belong to the profile, never the saved item.
+    if (check.redirected) return false;
     if (!bookmark() && !hasMedia(document)) return false;
     clearTimeout(check.timer);
     check.available = true;
@@ -525,7 +528,7 @@
       check.stopped = true;
       return;
     }
-    const signals = unavailableSignals();
+    const signals = check.redirected ? ["navigation: creator profile redirect"] : unavailableSignals();
     if (signals.length) {
       check.since ??= now;
       if (now - check.since >= UNAVAILABLE_CONFIRM_MS) {
@@ -547,7 +550,8 @@
     }
     if (detection?.page !== location.href) {
       stopDetection();
-      const check = { page: location.href, deadline: Date.now() + UNAVAILABLE_TIMEOUT_MS, since: null };
+      const check = { page: location.href, deadline: Date.now() + UNAVAILABLE_TIMEOUT_MS, since: null,
+        redirected: !permalink.test(location.pathname) };
       check.observer = new MutationObserver(() => {
         if (check !== detection || !check.stopped || check.reporting || check.renderTimer !== undefined) return;
         // Instagram may replace the initial render with an error at the same URL.

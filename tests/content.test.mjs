@@ -958,6 +958,42 @@ test("A normal profile page remains excluded without redirect authorization", as
   assert.equal(f.observerCount, 0);
 });
 
+test("A queued redirect to a populated creator profile skips after confirmation despite profile media", async () => {
+  for (const hidden of [false, true]) {
+    const f = await fixture({ url: "https://www.instagram.com/azelefakhan/",
+      text: "azelefakhan · Posts · Followers · Following", media: true, hidden,
+      state: { current: false, detectUnavailable: true } });
+    await f.tick(1199);
+    assert.equal(f.count("unavailable"), 0);
+    assert.equal(f.count("pageAvailable"), 0, "Profile media cannot confirm the queued post");
+    await f.tick(1);
+    assert.equal(f.count("unavailable"), 1);
+    assert.equal(f.count("decision"), 0);
+    assert.equal(f.clicks, 0);
+  }
+});
+
+test("Profile redirect confirmation stops if queue authorization is revoked", async () => {
+  const f = await fixture({ url: "https://www.instagram.com/azelefakhan/",
+    text: "Posts · Followers · Following", state: { current: false, detectUnavailable: true } });
+  await f.tick(600);
+  f.state.detectUnavailable = false;
+  await f.refresh();
+  await f.tick(2000);
+  assert.equal(f.count("unavailable"), 0);
+});
+
+test("Populated profiles in ordinary browsing or Undo never skip", async () => {
+  for (const state of [{ current: false, detectUnavailable: false },
+    { current: false, detectUnavailable: true, rereviewing: true }]) {
+    const f = await fixture({ url: "https://www.instagram.com/azelefakhan/",
+      text: "Posts · Followers · Following", media: true, state });
+    await f.tick(3000);
+    assert.equal(f.count("unavailable"), 0);
+    assert.equal(f.count("pageAvailable"), 0);
+  }
+});
+
 test("Visible media reports readiness for hidden preloads before they become the shown item", async () => {
   const f = await fixture({ media: true, hidden: true, state: { current: false, queued: true } });
   assert.equal(f.count("pageAvailable"), 1);
