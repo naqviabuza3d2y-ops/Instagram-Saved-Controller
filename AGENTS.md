@@ -1,3 +1,10 @@
+# Git and pull requests
+
+- Make changes on a separate branch, using the `codex/` prefix by default.
+- Commit and push the branch, then open a pull request targeting `main`.
+- Do not push changes directly to `main`, including documentation-only changes.
+- Leave the pull request open for review. Do not merge it unless the user asks.
+
 # Changes and code cleanup
 
 Treat requests to remove code bloat as behavior-preserving refactors unless the

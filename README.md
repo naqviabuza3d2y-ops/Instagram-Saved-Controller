@@ -4,6 +4,8 @@ Review your Instagram saved posts one at a time and decide what to do with each:
 
 > **Unofficial project.** This extension is not affiliated with, endorsed by, or sponsored by Instagram or Meta. See [Limitations and disclaimer](#limitations-and-disclaimer).
 
+**Already installed?** See [Updating](#updating). For a Windows ZIP installation, run `Update.cmd` in your existing extension folder, reload the extension in Chrome, and refresh Instagram.
+
 ## Features
 
 - **One-by-one review** of your saved posts, reels and IGTV links, right on Instagram.
@@ -16,6 +18,7 @@ Review your Instagram saved posts one at a time and decide what to do with each:
 - **Start from beginning** to re-review everything that is still saved.
 - **Draggable review bar** that remembers where you put it.
 - **Private by design:** your export file never leaves your computer.
+- **Windows updater:** double-click `Update.cmd` to download the latest merged code into your existing ZIP installation, with code backups and rollback on replacement failures.
 
 ## Requirements
 
@@ -36,14 +39,16 @@ Instagram changes its menus from time to time, so the exact names may differ. Si
 The extension is not on the Chrome Web Store yet, so you install it manually in developer mode.
 
 1. **Get the code.**
-   - Clone it: `git clone https://github.com/<your-username>/<repo-name>.git`
+   - Clone it: `git clone https://github.com/naqviabuza3d2y-ops/Instagram-Saved-Controller.git`
    - Or download the repository as a ZIP from GitHub (**Code → Download ZIP**) and unzip it.
 2. Open `chrome://extensions` in Chrome.
 3. Turn on **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the folder that contains `manifest.json`.
 5. *(Optional)* Click the puzzle-piece icon in Chrome's toolbar and **pin** Instagram Saved Review for quick access.
 
-### Updating
+## Updating
+
+Updates are run manually; the extension does not update itself in the background. The Windows updater uses `Update.cmd` and `Update.ps1`, both kept beside `manifest.json`. Changes in an open pull request become available through the updater only after they are merged into `main`.
 
 **Windows ZIP installs:** use the updater in the folder you originally loaded into Chrome.
 
@@ -116,12 +121,12 @@ Reviews every item that is still saved, in export order, including kept items an
 
 Deleted or removed posts are skipped automatically and recorded as **unavailable**. The extension does not click or unsave anything for these.
 
-- Instagram often redirects a removed post to the creator's profile and shows "this page isn't available". The extension recognizes that redirect while it is opening a queued item, so the review does **not** end early.
+- Instagram may redirect a queued post to the creator's profile, with an error message or a populated profile. The extension confirms that redirect for about 1.2 seconds and skips the original item; the profile's photos and videos do not count as the queued post loading. Deliberate profile visits and Undo tabs are excluded.
 - A skip note appears on the next available item, for a few seconds. Several skips are combined into one count.
 - If **10 items in a row** look unavailable, the review pauses automatically. This protects you if you are logged out or Instagram is limiting your account. Check Instagram, then resume.
 - While paused, **Recheck unavailable items** makes them pending again.
 
-Detection looks for no bookmark control, no visible media, and either the English error text "this page isn't available" or a 404 response, confirmed again about 1.2 seconds later. It recognizes both headings and plain-text error messages in the main content area, including errors delivered with a successful HTTP response. Captions, comments inside posts, and quoted text are excluded.
+On post/reel URLs, detection looks for no bookmark control, no visible media, and either the English error text "this page isn't available" or a 404 response, confirmed again about 1.2 seconds later. It recognizes both headings and plain-text error messages in the main content area, including errors delivered with a successful HTTP response. Captions, comments inside posts, and quoted text are excluded.
 
 ## Privacy and permissions
 
@@ -183,7 +188,7 @@ These are planned improvements. They are ideas, not promises, and have no dates.
 - Broader support for different Instagram export file formats.
 
 **Project and releases**
-- Branch protection and pull-request based changes.
+- Branch protection requiring passing checks before merging pull requests.
 - Tagged releases with a packaged ZIP.
 - Extension icons and a possible Chrome Web Store listing.
 - Support for languages other than English.
@@ -191,6 +196,8 @@ These are planned improvements. They are ideas, not promises, and have no dates.
 Have an idea? Open an issue.
 
 ## Contributing
+
+Make all changes on a separate branch (`codex/` by default), push that branch, and open a pull request targeting `main`. Do not push directly to `main`, including for documentation updates. Leave pull requests open for review; merge only when the user asks. The updater distributes changes after they are merged into `main`.
 
 Cleanup changes must preserve existing behavior. See [AGENTS.md](AGENTS.md) for the regression requirements, including unavailable-post skipping. Keep tests for previously observed Instagram layouts even when simplifying selectors or fallbacks.
 
