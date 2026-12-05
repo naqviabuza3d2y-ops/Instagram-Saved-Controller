@@ -145,7 +145,7 @@ async function fixture(options = {}) {
   });
   if (options.bookmarks || options.articles) {
     for (const articleConfig of options.articles ?? [options]) {
-      const article = new BookmarkElement(articleConfig.noArticle ? "div" : "article", 600, 600);
+      const article = new BookmarkElement(articleConfig.noArticle || articleConfig.reelPlayer ? "div" : "article", 600, 600);
       bookmarkArticles.push(article);
       for (const href of articleConfig.articleLinks ?? [articleConfig.articleUrl ?? options.url ?? "https://www.instagram.com/reel/a/"]) {
         const anchor = new BookmarkElement("a");
@@ -156,10 +156,26 @@ async function fixture(options = {}) {
         if (href === articleConfig.timestampUrl) anchor.append(new BookmarkElement("time"));
         article.append(anchor);
       }
-      const image = new BookmarkElement("img", 400, 500);
-      media.push(image);
+      const image = new BookmarkElement(articleConfig.reelPlayer ? "video" : "img", 400, 500);
       bookmarkRoot.append(article);
-      article.append(image);
+      if (articleConfig.reelPlayer) {
+        media.push(image);
+        const player = new BookmarkElement("div", 400, 500);
+        player.append(image);
+        article.append(player);
+      } else if (articleConfig.videoCarousel) {
+        const slides = new BookmarkElement("div", 400, 500);
+        for (const top of [100, 1000]) {
+          const slide = new BookmarkElement("video", 400, 500);
+          slide.top = top;
+          slides.append(slide);
+          media.push(slide);
+        }
+        article.append(slides);
+      } else {
+        media.push(image);
+        article.append(image);
+      }
       if (options.offscreen) image.top = 1000;
       if (options.commentText) {
         const comment = new BookmarkElement(options.commentHeading ? "h2" : "span");
@@ -172,14 +188,22 @@ async function fixture(options = {}) {
         article.append(caption);
       }
       for (const config of articleConfig.bookmarks ?? []) {
-        const button = new BookmarkElement("button");
+        const button = new BookmarkElement(articleConfig.reelPlayer ? "div" : "button");
+        if (articleConfig.reelPlayer) {
+          button.setAttribute("role", "button");
+          button.setAttribute("tabindex", "0");
+        }
         if (options.offscreen) button.top = 1000;
         const label = config.icon ? new BookmarkElement("svg", 24, 24) : button;
         if (config.icon) button.append(label);
         let saved = config.saved ?? true;
+        const title = articleConfig.reelPlayer && config.icon ? new BookmarkElement("title") : null;
+        if (title) label.append(title);
         const render = () => {
-          label.setAttribute("aria-label", saved ? "Unsave" : "Save");
-          button.setAttribute("aria-pressed", String(saved));
+          const text = saved ? articleConfig.reelPlayer ? "Remove" : "Unsave" : "Save";
+          label.setAttribute("aria-label", text);
+          if (title) title.textContent = text;
+          if (!articleConfig.reelPlayer) button.setAttribute("aria-pressed", String(saved));
         };
         render();
         if (config.conflictingLabel) {
@@ -193,8 +217,20 @@ async function fixture(options = {}) {
           if (config.transitionDelayMs) schedule(change, config.transitionDelayMs);
           else change();
         };
-        article.append(button);
+        if (articleConfig.reelPlayer) {
+          const wrapper = new BookmarkElement("div");
+          wrapper.setAttribute("role", "button");
+          wrapper.setAttribute("tabindex", "0");
+          wrapper.append(button);
+          article.append(wrapper);
+        } else {
+          article.append(button);
+        }
         bookmarkControls.push({ button, label, get saved() { return saved; } });
+      }
+      if (articleConfig.top !== undefined) {
+        const position = node => { node.top = articleConfig.top; node.children.forEach(position); };
+        position(article);
       }
     }
   }
@@ -490,6 +526,110 @@ test("An already-unsaved DOM control is verified without toggling it back to sav
   assert.equal(f.count("decision"), 1);
   assert.equal(f.bookmarkControls[0].saved, false);
 });
+
+// Live /reels/ layout observed on 2026-12-05: ten sibling DIV players in one
+// main, one onscreen video, nested role=button controls with Remove/Save SVGs,
+// and an offscreen "Watch full feature" link to a different post. Keep that
+// conflicting permalink: main-wide identity checks must fail this regression.
+function reelPlayers(bookmark = {}, active = {}) {
+  return [
+    { reelPlayer: true, articleLinks: [], bookmarks: [{ saved: true, icon: true, ...bookmark }], ...active },
+    ...Array.from({ length: 9 }, (_, index) => ({
+      reelPlayer: true, top: 1000 + index * 600,
+      articleLinks: index === 3 ? ["https://www.instagram.com/p/fullFeature/"] : [],
+      bookmarks: [{ saved: false, icon: true }]
+    }))
+  ];
+}
+
+test("Unsave finds the shared bookmark outside a post carousel's video slides", async () => {
+  const f = await fixture({ url: "https://www.instagram.com/p/a/", noArticle: true,
+    videoCarousel: true, bookmarks: [{ saved: true, icon: true }] });
+  await f.action("unsaved");
+  await f.tick(320);
+  assert.equal(f.clicks, 1);
+  assert.equal(f.bookmarkControls[0].saved, false);
+  assert.equal(f.count("decision"), 1);
+});
+
+test("An adjacent reel's Save icon cannot confirm a failed click during a scroll", async () => {
+  const f = await fixture({ articles: reelPlayers({ changeOnClick: false }) });
+  await f.action("unsaved");
+  assert.equal(f.clicks, 1);
+  // The next player enters the viewport before Instagram updates the URL.
+  for (const [player, top] of [[f.bookmarkArticles[0], -1000], [f.bookmarkArticles[1], 100]]) {
+    const reposition = node => { node.top = top; node.children.forEach(reposition); };
+    reposition(player);
+  }
+  await f.tick(4000);
+  assert.equal(f.bookmarkControls[0].saved, true);
+  assert.equal(f.count("decision"), 0);
+  assert.match(f.element("status").textContent, /Couldn’t verify the bookmark changed/);
+});
+
+for (const saved of [true, false]) {
+  test((saved ? "Unsave isolates" : "Manual unsave is verified in") + " the visible reel despite hidden preloads", async () => {
+    const f = await fixture({ url: "https://www.instagram.com/reels/a/",
+      articles: reelPlayers({ saved, transitionDelayMs: 320 }) });
+    await f.action("unsaved");
+    if (saved) {
+      assert.equal(f.clicks, 1);
+      assert.equal(f.count("decision"), 0);
+      await f.tick(320);
+    }
+    assert.equal(f.clicks, saved ? 1 : 0);
+    assert.equal(f.count("decision"), 1);
+    assert.ok(f.bookmarkControls.every(control => !control.saved));
+  });
+}
+
+test("A failed reel unsave can be completed manually and rechecked without another toggle", async () => {
+  const control = { saved: true, changeOnClick: false };
+  const articles = reelPlayers();
+  Object.assign(articles[0].bookmarks[0], control);
+  const f = await fixture({ articles });
+  await f.action("unsaved");
+  await f.tick(4000);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.clicks, 1);
+  assert.match(f.element("status").textContent, /Couldn’t verify the bookmark changed/);
+  articles[0].bookmarks[0].changeOnClick = true;
+  f.bookmarkControls[0].button.click();
+  await f.action("unsaved");
+  assert.equal(f.clicks, 2, "Retry must not save the manually unsaved reel again");
+  assert.equal(f.count("decision"), 1);
+  assert.equal(f.bookmarkControls[0].saved, false);
+});
+
+test("Undo restores only the visible reel among hidden preloads", async () => {
+  const f = await fixture({ articles: reelPlayers({ saved: false, transitionDelayMs: 320 }),
+    state: { restoring: true } });
+  assert.equal(f.clicks, 1);
+  assert.equal(f.count("restored"), 0);
+  await f.tick(320);
+  assert.equal(f.count("restored"), 1);
+  assert.deepEqual(f.bookmarkControls.map(control => control.saved), [true, ...Array(9).fill(false)]);
+});
+
+for (const [name, active, second] of [
+  ["a different permalink in the visible player", { articleUrl: "https://www.instagram.com/reel/b/",
+    articleLinks: ["https://www.instagram.com/reel/b/"] }, {}],
+  ["two visible players", {}, { top: 100 }],
+  ["no visible player", { top: 1000 }, {}],
+  ["multiple bookmarks in the active player", { bookmarks: [{ saved: true, icon: true }, { saved: true, icon: true }] }, {}],
+  ["conflicting labels in the active player", { bookmarks: [{ saved: true, icon: true, conflictingLabel: true }] }, {}]
+]) {
+  test("Reel isolation still refuses " + name, async () => {
+    const articles = reelPlayers({}, active);
+    Object.assign(articles[1], second);
+    const f = await fixture({ articles });
+    await f.action("unsaved");
+    await f.tick(3000);
+    assert.equal(f.clicks, 0);
+    assert.equal(f.count("decision"), 0);
+    assert.match(f.element("status").textContent, /Bookmark unavailable/);
+  });
+}
 
 test("Failed unsave verification keeps the item open and sends no decision", async () => {
   const f = await fixture({ bookmarks: [{ saved: true, icon: true, changeOnClick: false }] });

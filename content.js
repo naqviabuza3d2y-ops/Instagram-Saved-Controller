@@ -368,7 +368,26 @@
     const root = dialogs[0] ?? document.querySelector("main, [role='main']") ?? document;
     const articles = [...root.querySelectorAll('article, [role="article"]')].filter(visible);
     // Reel players need not use <article> or link back to their own permalink.
-    const scopes = articles.length ? articles : hasMedia(root) ? [root] : [];
+    let scopes = articles;
+    let isolatedPlayer;
+    if (!scopes.length && hasMedia(root)) {
+      let scope = root;
+      const videos = /^\/reels?\//.test(location.pathname) ? [...root.querySelectorAll("video")] : [];
+      if (videos.length > 1) {
+        const onscreen = videos.filter(visible);
+        if (onscreen.length !== 1) return null;
+        scope = onscreen[0];
+        // Instagram preloads sibling DIV players in the same main. Stop below
+        // their shared ancestor so hidden reels' permalinks cannot identify this
+        // player. Retain all identity links and bookmark guards within it.
+        while (scope.parentElement && scope.parentElement !== root &&
+            scope.parentElement.querySelectorAll("video").length === 1) {
+          scope = scope.parentElement;
+        }
+        isolatedPlayer = scope;
+      }
+      scopes = [scope];
+    }
     const candidates = scopes.map(scope => {
       const links = [...scope.querySelectorAll("a[href]")].filter(anchor =>
         anchor.origin === location.origin && permalink.test(anchor.pathname));
@@ -376,19 +395,20 @@
       const timestamps = links.filter(anchor => anchor.querySelector("time"));
       const ids = new Set((timestamps.length ? timestamps : links).map(anchor =>
         permalink.exec(anchor.pathname)[1]));
-      return { scope, ids };
+      return { scope, ids, isolatedPlayer };
     });
     const exact = candidates.filter(candidate => candidate.ids.size === 1 && candidate.ids.has(shortcode));
-    if (exact.length) return exact.length === 1 ? exact[0].scope : null;
+    if (exact.length) return exact.length === 1 ? exact[0] : null;
     // Without an identity link, accept only the sole visible media scope. An explicit
     // different ID is never a fallback, and bookmark() still requires one unique control.
     const media = candidates.filter(candidate => hasMedia(candidate.scope));
-    return media.length === 1 && media[0].ids.size === 0 ? media[0].scope : null;
+    return media.length === 1 && media[0].ids.size === 0 ? media[0] : null;
   }
 
   function bookmark() {
-    const scope = bookmarkScope();
-    if (!scope) return null;
+    const target = bookmarkScope();
+    if (!target) return null;
+    const { scope, isolatedPlayer } = target;
     const controls = new Map();
     const clickable = 'button, [role="button"], [tabindex="0"]';
     for (const labelElement of scope.querySelectorAll('[aria-label], [title], svg title')) {
@@ -415,7 +435,7 @@
     const states = signals.icon.size ? signals.icon : signals.button;
     if (states.size !== 1) return null;
     const saved = states.has(true) || button.getAttribute("aria-pressed") === "true";
-    return { button, saved };
+    return { button, saved, isolatedPlayer };
   }
 
   function stopDetection() {
@@ -592,7 +612,9 @@
     for (let attempt = 0; attempt < 25; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 160));
       if (location.href !== expectedPage) break;
-      if (bookmark()?.saved === saved) return;
+      const confirmed = bookmark();
+      if (confirmed?.saved === saved &&
+          (!control.isolatedPlayer || control.isolatedPlayer.contains(confirmed.button))) return;
     }
     throw new Error("Couldn’t verify the bookmark changed. Check Instagram before trying again.");
   }
