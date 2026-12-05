@@ -144,8 +144,10 @@ function replayProgress(data) {
 async function closeSlot(slot, keepPinned = false) {
   const tab = await chrome.tabs.get(slot.tab).catch(() => null);
   if (!tab || !ownsSlotUrl(slot, tab.pendingUrl || tab.url)) return;
-  if (keepPinned && tab.pinned) await chrome.tabs.update(slot.tab, { muted: false }).catch(() => {});
-  else await chrome.tabs.remove(slot.tab).catch(() => {});
+  if (keepPinned && tab.pinned) {
+    await chrome.tabs.sendMessage(tab.id, { type: "refresh" }).catch(() => {});
+    await chrome.tabs.update(tab.id, { muted: false }).catch(() => {});
+  } else await chrome.tabs.remove(slot.tab).catch(() => {});
 }
 
 async function pause(run, undo) {
@@ -274,7 +276,19 @@ async function noticeCount() {
   return (await chrome.storage.session.get("notice")).notice ?? 0;
 }
 
-async function advance(run, data, first, keepFinished = false) {
+async function recyclePlayedTab(run, data, first, next) {
+  const tab = await chrome.tabs.get(first.tab).catch(() => null);
+  if (!tab || tab.active || tab.pinned || tab.windowId !== run.windowId ||
+      mediaId(tab.pendingUrl || tab.url) !== first.id) return false;
+  // Chrome can let a previously played tab load another video while hidden.
+  const waiting = await chrome.tabs.update(tab.id, { url: link(data, next), muted: true }).catch(() => null);
+  if (!waiting) return false;
+  run.slots.push(reviewSlot(data, next, tab.id));
+  await saveRun(run);
+  return true;
+}
+
+async function advance(run, data, first, { keepFinished = false, playedVideo = false } = {}) {
   if (run.size === 1 && keepFinished) {
     const next = nextId({ ...run, slots: [] }, data);
     if (next) {
@@ -315,7 +329,8 @@ async function advance(run, data, first, keepFinished = false) {
     if (run.slots.length) {
       await chrome.tabs.update(run.slots[0].tab, { active: true, muted: Boolean(run.muted) }).catch(() => {});
     }
-    if (!done || (!canUndo && !showFinished)) await closeSlot(first);
+    const reused = playedVideo && next && run.slots.length && await recyclePlayedTab(run, data, first, next);
+    if (!reused && (!done || (!canUndo && !showFinished))) await closeSlot(first);
     await fill(run, data);
   }
   await refresh(run);
@@ -336,7 +351,7 @@ async function markUnavailable(message, sender, run, data, undo) {
   if (Object.hasOwn(data.decisions, slot.id) && data.decisions[slot.id] === "unsaved") return { ignored: true };
   const first = run.slots[0] === slot;
   if (first && Object.hasOwn(data.decisions, slot.id) && data.decisions[slot.id] === "unavailable") {
-    return advance(run, data, slot, true);
+    return advance(run, data, slot, { keepFinished: true });
   }
   const progress = replayProgress(data);
   const wasDeferred = progress && data.replayDeferred.includes(slot.id);
@@ -364,7 +379,7 @@ async function markUnavailable(message, sender, run, data, undo) {
     await closeSlot(slot, true);
     return { paused: true, message: UNAVAILABLE_PAUSE_MESSAGE };
   }
-  if (first) return advance(run, data, slot, true);
+  if (first) return advance(run, data, slot, { keepFinished: true });
   run.slots = run.slots.filter(item => item !== slot);
   // Remove the slot from session storage before onRemoved can run abandon().
   await saveRun(run);
@@ -441,7 +456,7 @@ async function handleStart(message, { run, undo, data }) {
     const first = run.slots[0];
     if (first) {
       if (Object.hasOwn(data.decisions, first.id) && data.decisions[first.id] === "unavailable") {
-        return advance(run, data, first, true);
+        return advance(run, data, first, { keepFinished: true });
       }
       const tab = await chrome.tabs.get(first.tab);
       if (mediaId(tab.pendingUrl || tab.url) !== first.id) {
@@ -551,7 +566,7 @@ async function handleDecision(message, { run, data, undo, onUndoItem, item, firs
   if (progress) updateReplayDecision(data, progress, decision, wasDeferred, first);
 
   await chrome.storage.local.set({ data });
-  return advance(run, data, first);
+  return advance(run, data, first, { playedVideo: message.playedVideo === true });
 }
 
 async function handleUndoRestore(message, { data, undo }) {

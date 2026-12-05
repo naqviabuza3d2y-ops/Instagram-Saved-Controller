@@ -367,6 +367,67 @@ async function fixture(options = {}) {
   };
 }
 
+test("A hidden waiting reel warms the viewport player and resumes it at the beginning on promotion", async () => {
+  const f = await fixture({ hidden: true, text: "", state: { current: false } });
+  const video = f.video();
+  let end = 0;
+  let plays = 0;
+  Object.assign(video, {
+    src: "blob:https://www.instagram.com/reel-video", paused: true, currentTime: 0, duration: 10,
+    buffered: { length: 1, start: () => 0, end: () => end }, readyState: 0,
+    async play() { assert.ok(this.muted || f.state.current); this.paused = false; plays++; },
+    pause() { this.paused = true; }
+  });
+  const recommendation = f.video();
+  recommendation.top = 1500;
+  await f.tick(500);
+  assert.equal(plays, 1);
+  assert.equal(video.preload, "auto");
+  assert.equal(recommendation.preload, undefined);
+  video.currentTime = 0.3;
+  video.readyState = 3;
+  end = 3;
+  await f.tick(1500);
+  assert.equal(plays, 1);
+  assert.equal(video.paused, true);
+  assert.equal(video.currentTime, 0);
+  f.state.current = true;
+  await f.visible();
+  assert.equal(plays, 2);
+  assert.equal(video.muted, false);
+});
+
+test("A hidden ordinary reel and an Undo tab never start media preparation", async () => {
+  for (const state of [{ current: false, detectUnavailable: false }, { restoring: true }]) {
+    const f = await fixture({ hidden: true, state });
+    const video = f.video();
+    video.src = "blob:https://www.instagram.com/video";
+    await f.tick(1000);
+    assert.equal(video.preload, undefined);
+  }
+});
+
+test("A deferred player times out without counting a disjoint buffered range or retrying playback", async () => {
+  const f = await fixture({ hidden: true, throttle: true, text: "", state: { current: false } });
+  const video = f.video();
+  let plays = 0;
+  let pauses = 0;
+  Object.assign(video, {
+    src: "blob:https://www.instagram.com/deferred", paused: true, currentTime: 0, duration: 30,
+    buffered: { length: 1, start: () => 10, end: () => 20 }, readyState: 0,
+    async play() { plays++; return new Promise(() => {}); },
+    pause() { pauses++; }
+  });
+  await f.tick(14000);
+  assert.equal(plays, 1);
+  assert.equal(pauses, 0);
+  await f.tick(10000);
+  assert.equal(plays, 1);
+  assert.equal(pauses, 1);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.count("unavailable"), 0);
+});
+
 test("Unsave refuses the only visible article when its permalink belongs to a different post", async () => {
   const f = await fixture({ url: "https://www.instagram.com/reel/a/",
     articleUrl: "https://www.instagram.com/reel/b/", bookmarks: [{ saved: true, icon: true }] });

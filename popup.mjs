@@ -1,4 +1,4 @@
-import { parseExport } from "./export.mjs";
+import { mediaId, parseExport } from "./export.mjs";
 
 const byId = id => document.getElementById(id);
 const start = byId("start");
@@ -39,6 +39,24 @@ async function showSummary() {
   restart.hidden = summary.total === summary.unsaved + unavailable;
   pause.hidden = !summary.running;
   undo.hidden = !summary.undoCount;
+  const buffers = byId("buffers");
+  buffers.hidden = true;
+  if (summary.size === 5 && summary.running) {
+    showBuffers(buffers).catch(() => {});
+  }
+}
+
+async function showBuffers(element) {
+  const { run } = await chrome.storage.session.get("run");
+  const waiting = run?.slots.slice(1) ?? [];
+  if (!waiting.length) return;
+  const values = await Promise.all(waiting.map(async slot => {
+    const reply = await chrome.tabs.sendMessage(slot.tab, { type: "waitingBuffer" }).catch(() => null);
+    return mediaId(reply?.page) === slot.id && Number.isFinite(reply?.seconds)
+      ? `${reply.seconds.toFixed(1)}s` : "—";
+  }));
+  element.textContent = `Buffered in queue order · ${values.join(" · ")}`;
+  element.hidden = false;
 }
 
 let busy = false;
