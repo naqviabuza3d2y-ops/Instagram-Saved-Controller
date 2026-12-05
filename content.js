@@ -16,6 +16,7 @@
   let drag;
   let page = location.href;
   let detection;
+  let warmup;
   let pendingNotice = 0;
   let noticeBusy = false;
   let noticeTimer;
@@ -258,6 +259,12 @@
       }
       if (!host.isConnected) document.documentElement.append(host);
       if (!audioBusy) setAudio(Boolean(state.muted));
+      if (!document.hidden && warmup) {
+        const video = warmup.video;
+        if (warmup.paused && video === viewportVideo() && video.paused &&
+            warmup.source === videoSource(video)) video.play().catch(() => {});
+        warmup = undefined;
+      }
     } catch (error) {
       current = false;
       canUndo = false;
@@ -274,8 +281,7 @@
       getComputedStyle(element).visibility === "visible";
   }
 
-  function applyAudio() {
-    if (!current) return;
+  function viewportVideo() {
     let video;
     let largestArea = 0;
     for (const candidate of document.querySelectorAll("video")) {
@@ -287,10 +293,70 @@
       video = candidate;
       largestArea = area;
     }
+    return video;
+  }
+
+  function applyAudio() {
+    if (!current) return;
+    const video = viewportVideo();
     if (!video) return;
     const silent = muted || document.hidden;
     if (video.muted !== silent) video.muted = silent;
     if (!silent && video.volume === 0) video.volume = 1;
+  }
+
+  function bufferAt(video, start) {
+    for (let i = 0; i < video.buffered.length; i++) {
+      if (video.buffered.start(i) <= start && video.buffered.end(i) > start) {
+        return video.buffered.end(i) - start;
+      }
+    }
+    return 0;
+  }
+
+  function videoSource(video) {
+    return video.currentSrc || video.src || video.querySelector("source[src]")?.src;
+  }
+
+  function cancelWarmup() {
+    if (warmup?.started && !warmup.done && document.hidden &&
+        warmup.source === videoSource(warmup.video)) warmup.video.pause();
+    warmup = undefined;
+  }
+
+  function prepareWaitingVideo() {
+    if (!detection || detection.page !== location.href || detection.redirected || detection.reporting ||
+        finished || restoring) {
+      cancelWarmup();
+      return;
+    }
+    if (current || !document.hidden) return;
+    const video = viewportVideo();
+    if (warmup && video !== warmup.video) cancelWarmup();
+    if (!video) return;
+    if (video.preload !== "auto") video.preload = "auto";
+    const source = videoSource(video);
+    if (!source) return;
+    if (warmup?.video !== video || warmup.source !== source) {
+      warmup = { video, source, start: video.currentTime, deadline: Date.now() + 15000 };
+    }
+    if (warmup.done) return;
+    const target = Math.min(2, Number.isFinite(video.duration) ? video.duration - warmup.start : 2);
+    const seconds = bufferAt(video, warmup.start);
+    const ready = target > 0 && seconds >= target;
+    if (ready || Date.now() >= warmup.deadline) {
+      console.debug("Instagram Saved Review: waiting video", ready ? "buffered" : "timed out", seconds, "seconds");
+      if (warmup.started) {
+        video.pause();
+        warmup.paused = true;
+        if (video.currentTime !== warmup.start && video.readyState > 0) video.currentTime = warmup.start;
+      }
+      warmup.done = true;
+    } else if (video.paused && !warmup.started) {
+      warmup.started = true;
+      video.muted = true;
+      video.play().catch(() => {});
+    }
   }
 
   function setAudio(value) {
@@ -678,7 +744,8 @@
       }
       if (state.undoInProgress) throw new Error("Finish restoring the item before continuing.");
       if (decision === "unsaved") await setBookmark(false, expectedPage);
-      const result = await send("decision", { decision });
+      const result = await send("decision", viewportVideo()?.played?.length
+        ? { decision, playedVideo: true } : { decision });
       if (result?.error) throw new Error(result.error);
       if (result?.current === false) throw new Error("The review item changed. Open the extension to resume.");
       current = false;
@@ -721,14 +788,23 @@
     if (audioKey) toggleAudio();
     else decide(decision);
   }, true);
-  chrome.runtime.onMessage.addListener(message => {
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.type === "refresh") sync();
+    if (message.type === "waitingBuffer") {
+      const waiting = !current && document.hidden && detection?.page === location.href && !detection.redirected;
+      const video = waiting && viewportVideo();
+      respond({ page: location.href, seconds: video ? bufferAt(video, video.currentTime) : null });
+    }
   });
   window.addEventListener("popstate", sync);
   window.addEventListener("pageshow", sync);
   // Instagram can change pages without reloading the content script.
   setInterval(() => {
-    if (location.href === page) return;
+    if (location.href === page) {
+      prepareWaitingVideo();
+      return;
+    }
+    cancelWarmup();
     page = location.href;
     current = false;
     canUndo = false;

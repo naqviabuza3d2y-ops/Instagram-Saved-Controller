@@ -80,7 +80,7 @@ If an update fails, read the console error and leave Chrome on the existing vers
 3. Drop your `saved_posts.json` onto the dashed area, or click it to browse. You will see how many unique saved items were loaded.
 4. Choose a review mode:
    - **One tab:** reuses a single review tab.
-   - **Five-tab queue:** keeps the next items loading in background tabs.
+   - **Five-tab queue:** opens up to four waiting items. It silently requests two seconds of video for each waiting player and reuses tabs that have played video. Your current tab stays in place during buffering. Chrome can defer a fresh tab's video until its first visit.
 5. Click **Start review**. The first saved item opens on Instagram with the review bar floating over it.
 6. Decide on each item with the review bar or the keyboard. Each decision advances to the next item.
 7. Click **Pause review** in the popup to stop and resume later. Your decisions and review-later list are saved as you go. If you close Chrome, start a new review to continue from the remaining items in the same order.

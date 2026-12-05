@@ -128,6 +128,22 @@ async function afterR1() {
   return f;
 }
 
+test("Five-tab handoff recycles a played tab muted behind the next review item", async () => {
+  const f = fixture(["a", "b", "c", "d", "e", "f"]);
+  await f.start(5);
+  const [outgoing, next] = f.session.run.slots;
+  const result = await f.content("decision", { decision: "kept", playedVideo: true });
+  assert.equal(result.error, undefined);
+  assert.deepEqual(f.slots, ["b", "c", "d", "e", "f"]);
+  assert.equal(f.session.run.slots.at(-1).tab, outgoing.tab);
+  const waiting = f.tabs.get(outgoing.tab);
+  assert.equal(waiting.active, false);
+  assert.equal(waiting.muted, true);
+  assert.equal(waiting.url, url("f"));
+  assert.equal(f.tabs.get(next.tab).active, true);
+  assert.equal(f.tabs.size, 5);
+});
+
 test("Schema 1 summary and state reads preserve normal and replay data without local writes", async () => {
   for (const replay of [false, true]) {
     const data = { schema: 1, types: { a: "p", b: "reel", c: "tv" },

@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
-import { parseExport } from "../export.mjs";
+import { mediaId, parseExport } from "../export.mjs";
 
 const source = (await readFile(new URL("../popup.mjs", import.meta.url), "utf8"))
-  .replace('import { parseExport } from "./export.mjs";', "");
+  .replace('import { mediaId, parseExport } from "./export.mjs";', "");
 
-async function popup(summary, duringInitialization) {
+async function popup(summary, duringInitialization, bufferTabs = []) {
   const elements = new Map();
   const messages = [];
   let closed = 0;
@@ -19,9 +19,16 @@ async function popup(summary, duringInitialization) {
     return elements.get(id);
   };
   runInNewContext(source, {
-    document: { getElementById: element }, parseExport,
+    document: { getElementById: element }, mediaId, parseExport,
     window: { addEventListener() {} }, close() { closed++; },
     chrome: {
+      storage: { session: { async get() {
+        return { run: { slots: [{ id: "current" }, ...bufferTabs.map(({ id, tab }) => ({ id, tab }))] } };
+      } } },
+      tabs: { async sendMessage(tab, message) {
+        assert.equal(message.type, "waitingBuffer");
+        return bufferTabs.find(item => item.tab === tab).reply;
+      } },
       runtime: { async sendMessage(message) {
         messages.push(structuredClone(message));
         return structuredClone(message.type === "summary" ? await summary : {});
@@ -35,6 +42,15 @@ async function popup(summary, duringInitialization) {
 }
 
 const base = { total: 4, pending: 0, later: 1, kept: 2, unsaved: 1, running: false, undoCount: 0 };
+
+test("Five-tab popup reads hidden buffers in queue order and rejects a stale page", async () => {
+  const p = await popup({ ...base, running: true, size: 5 }, undefined, [
+    { id: "b", tab: 2, reply: { page: "https://www.instagram.com/reels/b/", seconds: 2.43 } },
+    { id: "c", tab: 3, reply: { page: "https://www.instagram.com/reels/c/", seconds: 0 } },
+    { id: "d", tab: 4, reply: { page: "https://www.instagram.com/reels/b/", seconds: 10 } }
+  ]);
+  assert.equal(p.element("buffers").textContent, "Buffered in queue order · 2.4s · 0.0s · —");
+});
 
 test("Popup initialization requests exactly one summary", async () => {
   const p = await popup(base);
