@@ -255,7 +255,7 @@
       const { total, decided, later } = state.progress;
       progress.textContent = `${decided} / ${total} decided · ${later} review later`;
       if (state.rereviewing && !busy && !status.textContent) {
-        status.textContent = "Reopened item. Choose Keep, Unsave, or Review later.";
+        status.textContent = reopenedPrompt();
       }
       if (!host.isConnected) document.documentElement.append(host);
       if (!audioBusy) setAudio(Boolean(state.muted));
@@ -685,6 +685,11 @@
     throw new Error("Couldn’t verify the bookmark changed. Check Instagram before trying again.");
   }
 
+  function reopenedPrompt() {
+    return canUndo ? "Saved again. Choose an action or Undo the previous unsave."
+      : "Saved again. Choose Keep, Unsave, or Review later.";
+  }
+
   async function restoreItem() {
     if (!restoring || busy || document.hidden) return;
     attemptedRestore = true;
@@ -699,8 +704,8 @@
       if (!result?.restored) throw new Error(result?.error || "The undo tab changed. Try Undo again.");
       restoring = false;
       attemptedRestore = false;
-      status.textContent = "Saved again. Choose Keep, Unsave, or Review later.";
       await sync();
+      if (current && location.href === expectedPage) status.textContent = reopenedPrompt();
     } catch (error) {
       status.textContent = error.message;
       restore.hidden = false;

@@ -128,6 +128,116 @@ async function afterR1() {
   return f;
 }
 
+for (const size of [1, 5]) {
+  test(`Consecutive Undo re-saves B then A and reviews A, B, C in order (${size}-tab mode)`, async () => {
+    const f = fixture(["a", "b", "c"]);
+    await f.start(size);
+    await f.decide("unsaved");
+    await f.decide("unsaved");
+    const tab = f.session.run.slots[0].tab;
+    assert.equal(f.tabs.get(tab).url, url("c"));
+    assert.deepEqual(await f.content("undo"), {});
+    assert.equal(f.tabs.get(tab).url, url("b"));
+    assert.deepEqual(await f.content("state"), { restoring: true });
+    assert.equal((await f.ok({ type: "summary" })).undoCount, 0);
+    assert.deepEqual(await f.content("restored"), { restored: true });
+    assert.equal((await f.content("state")).canUndo, true);
+    assert.equal((await f.ok({ type: "summary" })).undoCount, 1);
+    if (size === 1) assert.deepEqual(await f.content("undo"), {});
+    else await f.ok({ type: "undo", windowId: 1 });
+    assert.equal(f.tabs.get(tab).url, url("a"));
+    assert.deepEqual(await f.content("state"), { restoring: true });
+    assert.deepEqual(await f.content("restored"), { restored: true });
+    assert.deepEqual(f.data.decisions, {});
+    assert.equal((await f.content("state")).canUndo, false);
+    f.restartWorker();
+    await f.decide("kept");
+    assert.equal(f.tabs.get(tab).url, url("b"));
+    const state = await f.content("state");
+    assert.equal(state.rereviewing, true);
+    assert.equal(state.detectUnavailable, false);
+    assert.equal(state.restoring, undefined);
+    await f.decide("unsaved");
+    assert.equal(f.tabs.get(tab).url, url("c"));
+    assert.equal((await f.content("state")).current, true);
+    assert.equal(f.session.undo, undefined);
+    assert.deepEqual(f.data.decisions, { a: "kept", b: "unsaved" });
+    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["b"]);
+  });
+}
+
+test("Undo navigation failures preserve the next review item in both directions", async () => {
+  const behavior = {};
+  const f = fixture(["a", "b", "c"], {}, {}, behavior);
+  await f.start();
+  await f.decide("unsaved");
+  await f.decide("unsaved");
+  await f.content("undo");
+  await f.content("restored");
+  behavior.failNextNavigation = true;
+  assert.match((await f.content("undo")).error, /navigation failure/);
+  assert.equal(f.session.undo.id, "b");
+  assert.equal((await f.content("state")).canUndo, true);
+  assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a"]);
+  await f.content("undo");
+  await f.content("restored");
+  behavior.failNextNavigation = true;
+  assert.match((await f.content("decision", { decision: "unsaved" })).error, /Return to review/);
+  f.restartWorker();
+  await f.start();
+  assert.equal(f.tabs.get(f.session.undo.tab).url, url("b"));
+  assert.equal((await f.content("state")).rereviewing, true);
+  await f.decide("kept");
+  assert.equal(f.current, "c");
+  assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a"]);
+});
+
+test("A hidden unavailable preload never queues a second copy of restored reels", async () => {
+  const f = fixture(["a", "b", "c", "d", "e", "f"]);
+  await f.start(5);
+  await f.decide("unsaved");
+  await f.decide("unsaved");
+  for (const id of ["b", "a"]) {
+    assert.deepEqual(await f.content("undo"), {});
+    assert.equal(f.session.undo.id, id);
+    await f.content("restored");
+  }
+  const waiting = f.session.run.slots.find(slot => slot.id === "e");
+  await f.from(waiting.tab, "unavailable");
+  assert.deepEqual(f.slots, ["c", "d", "f"]);
+  await f.decide("kept");
+  await f.decide("unsaved");
+  assert.deepEqual(f.data.decisions, { a: "kept", b: "unsaved", e: "unavailable" });
+});
+
+test("Chained Undo after completion reviews all five restores before returning to a deferred reel", async () => {
+  const ids = ["a", "b", "c", "d", "e", "f"];
+  const f = fixture(ids);
+  await f.start();
+  const tab = f.session.run.slots[0].tab;
+  for (const id of ids) {
+    assert.equal(f.current, id);
+    await f.decide("unsaved");
+  }
+  assert.equal(f.session.run, undefined);
+  for (const id of ids.slice(1).reverse()) {
+    assert.deepEqual(await f.from(tab, "undo"), {});
+    assert.equal(f.tabs.get(tab).url, url(id));
+    assert.deepEqual(await f.content("restored"), { restored: true });
+  }
+  assert.equal((await f.content("state")).canUndo, false);
+  for (const id of ids.slice(1)) {
+    assert.equal(f.tabs.get(tab).url, url(id));
+    assert.equal((await f.content("state")).rereviewing, true);
+    await f.decide(id === "b" ? "later" : "kept");
+  }
+  assert.equal(f.current, "b");
+  assert.deepEqual(f.data.deferred, ["b"]);
+  assert.deepEqual(f.data.undoHistory, []);
+  assert.equal((await f.decide("kept")).done, true);
+  assert.equal(f.data.decisions.a, "unsaved");
+});
+
 test("Five-tab handoff recycles a played tab muted behind the next review item", async () => {
   const f = fixture(["a", "b", "c", "d", "e", "f"]);
   await f.start(5);

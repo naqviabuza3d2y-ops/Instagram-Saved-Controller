@@ -107,7 +107,9 @@ Summary categories (new, review later, kept, unsaved, and unavailable) are disjo
 
 ### Undo
 
-Click **Undo** or press `Ctrl+Z` to re-save the most recently unsaved post in the current review tab. Then choose Keep, Unsave, or Review later to continue. Posts and reels share one history of the last five unsaves. A failed restore stays in the history so you can retry.
+Click **Undo** or press `Ctrl+Z` to re-save the most recently unsaved post in the current review tab. Once Instagram confirms the save, you can press Undo again to re-save the preceding item. Posts and reels share one history of the last five unsaves. A failed restore stays in the history so you can retry.
+
+For example, if you unsaved A and B and are reviewing C, press Undo twice to re-save B and then A. Press `K` to keep A. B is still saved and opens next. Press `D` to unsave B and return to C.
 
 ### Checking a creator's profile
 
