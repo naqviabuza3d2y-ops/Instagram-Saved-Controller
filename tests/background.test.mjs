@@ -129,6 +129,50 @@ async function afterR1() {
 }
 
 for (const size of [1, 5]) {
+  test(`Undo regression: a completed re-review reopens its own queue (${size}-tab mode)`, async () => {
+    const f = fixture(["a", "b", "c"], { decisions: { a: "kept", b: "kept", c: "kept" } });
+    await f.start(size, "restart");
+    const pass = f.data.replayId;
+    for (const id of ["a", "b", "c"]) {
+      assert.equal(f.current, id);
+      await f.decide("kept");
+    }
+    assert.equal((await f.ok({ type: "summary" })).replaying, false);
+    f.restartWorker();
+    for (const [id, decided] of [["c", 2], ["b", 1]]) {
+      await f.ok({ type: "undo", windowId: 1 });
+      assert.equal(f.session.undo.id, id);
+      assert.deepEqual((await f.content("state")).progress, { decided, total: 3, later: 0 });
+      assert.equal(f.data.replayId, pass);
+    }
+    await f.decide("later");
+    assert.deepEqual(f.data.deferred, []);
+    assert.deepEqual(f.data.replayDeferred, ["b"]);
+    await f.decide("kept");
+    assert.equal(f.current, "b");
+    assert.deepEqual((await f.content("state")).progress, { decided: 2, total: 3, later: 1 });
+    assert.equal((await f.decide("kept")).done, true);
+    assert.equal((await f.ok({ type: "summary" })).replaying, false);
+  });
+
+  test(`Undo regression: an already decided tab cannot enable last-item deferral (${size}-tab mode)`, async () => {
+    const f = fixture(["a", "b"]);
+    await f.start(size);
+    await f.decide("later");
+    await f.decide("kept");
+    for (const id of ["b", "a"]) {
+      await f.content("undo");
+      assert.equal((await f.content("state")).rereviewing, true);
+      assert.equal(f.session.undo.id, id);
+    }
+    await f.decide("kept");
+    const before = structuredClone(f.data);
+    assert.deepEqual(await f.content("decision", { decision: "later" }), { error: lastItem });
+    assert.deepEqual(f.data, before);
+    assert.equal(f.session.undo.id, "b");
+    assert.equal((await f.decide("kept")).done, true);
+  });
+
   test(`Undo walks the five latest mixed decisions and accepts replacements (${size}-tab mode)`, async () => {
     const f = fixture(["older", "a", "b", "c", "d", "e", "f"]);
     await f.start(size);
@@ -295,6 +339,41 @@ test("A restore interrupted after the history write can finish after a worker re
     assert.equal(f.current, "c");
   }
 });
+
+for (const retry of ["decision", "state"]) {
+  test(`Undo regression: retrying the replacement handoff via ${retry} records one decision`, async () => {
+    const f = fixture();
+    await f.start(1, "restart");
+    await f.decide("kept");
+    await f.decide("kept");
+    for (const id of ["b", "a"]) {
+      await f.content("undo");
+      await f.content("state");
+      assert.equal(f.session.undo.id, id);
+    }
+    const session = f.chrome.storage.session;
+    const save = session.set;
+    session.set = async values => {
+      if (values.undo?.id === "b") {
+        session.set = save;
+        throw new Error("Interrupted replacement handoff");
+      }
+      return save(values);
+    };
+    assert.match((await f.content("decision", { decision: "kept" })).error, /handoff/);
+    const committed = structuredClone(f.data);
+    assert.deepEqual(committed.undoHistory.map(entry => entry.id), ["a"]);
+    f.restartWorker();
+    const response = await f.content(retry, retry === "decision" ? { decision: "kept" } : {});
+    assert.equal(response.error, undefined);
+    assert.deepEqual(f.data, committed);
+    assert.equal(f.session.undo.id, "b");
+    assert.equal(f.tabs.get(f.session.undo.tab).url, url("b"));
+    await f.decide("unsaved");
+    assert.equal(f.current, "c");
+    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a", "b"]);
+  });
+}
 
 test("A hidden unavailable preload never queues a second copy of restored reels", async () => {
   const f = fixture(["a", "b", "c", "d", "e", "f"]);

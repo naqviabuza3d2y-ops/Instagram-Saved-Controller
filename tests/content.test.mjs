@@ -719,6 +719,16 @@ test("Reopened Keep and Later show the decision controls without clicking a book
   assert.equal(f.clicks, 0);
 });
 
+test("A recovered handoff refreshes the review bar before another Unsave can click Instagram", async () => {
+  const f = await fixture({ bookmarks: [{ saved: true, icon: true }] });
+  Object.assign(f.state, { current: false, handoffComplete: true, finished: "complete", canUndo: true });
+  await f.action("unsaved");
+  assert.equal(f.clicks, 0);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.element("progress").textContent, "Review queue complete");
+  assert.equal(f.element("undo").disabled, false);
+});
+
 test("Restore saves the DOM bookmark, confirms restoration, and allows a review decision", async () => {
   const f = await fixture({ bookmarks: [{ saved: false, icon: true }], state: { restoring: true } });
   assert.equal(f.clicks, 1);

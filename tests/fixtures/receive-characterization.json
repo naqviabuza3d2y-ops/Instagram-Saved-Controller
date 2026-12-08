@@ -8271,7 +8271,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -8302,7 +8312,8 @@
                   "action": "kept",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -8358,7 +8369,8 @@
               "action": "kept",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -8447,7 +8459,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -8478,7 +8500,8 @@
                   "action": "kept",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -8536,7 +8559,8 @@
               "action": "kept",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -8616,7 +8640,18 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replayId": "existing-pass",
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -8659,7 +8694,8 @@
               },
               "replayReviewed": [
                 "a"
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -8727,7 +8763,8 @@
           },
           "replayReviewed": [
             "a"
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -9527,7 +9564,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -9558,7 +9605,8 @@
                   "action": "unsaved",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -9614,7 +9662,8 @@
               "action": "unsaved",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -9703,7 +9752,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -9734,7 +9793,8 @@
                   "action": "unsaved",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -9792,7 +9852,8 @@
               "action": "unsaved",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -9872,7 +9933,18 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replayId": "existing-pass",
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -9915,7 +9987,8 @@
               },
               "replayReviewed": [
                 "a"
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -9983,7 +10056,8 @@
           },
           "replayReviewed": [
             "a"
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -10863,7 +10937,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -10896,7 +10980,8 @@
                   "action": "later",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -10954,7 +11039,8 @@
               "action": "later",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -11042,7 +11128,17 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -11075,7 +11171,8 @@
                   "action": "later",
                   "previous": "kept"
                 }
-              ]
+              ],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -11162,7 +11259,8 @@
               "action": "later",
               "previous": "kept"
             }
-          ]
+          ],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {
@@ -11250,7 +11348,18 @@
         "op": "session.set",
         "args": [
           {
-            "unavailableStreak": 0
+            "unavailableStreak": 0,
+            "undo": {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "previous": "kept",
+              "tab": 1,
+              "returnUrl": "https://www.instagram.com/reel/b/",
+              "reviewing": true,
+              "muted": false,
+              "replayId": "existing-pass",
+              "replacementId": "characterization-pass"
+            }
           }
         ]
       },
@@ -11293,7 +11402,8 @@
                 "decided": 0,
                 "total": 3
               },
-              "replayReviewed": []
+              "replayReviewed": [],
+              "lastReplacementId": "characterization-pass"
             }
           }
         ]
@@ -11361,7 +11471,8 @@
             "decided": 0,
             "total": 3
           },
-          "replayReviewed": []
+          "replayReviewed": [],
+          "lastReplacementId": "characterization-pass"
         }
       },
       "session": {

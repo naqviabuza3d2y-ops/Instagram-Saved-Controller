@@ -2,6 +2,7 @@ import { mediaId } from "./export.mjs";
 
 const link = (data, id) => `https://www.instagram.com/${Object.hasOwn(data.types ?? {}, id) ? data.types[id] : "reel"}/${id}/`;
 const schema = 1;
+const replayFields = ["replayIndex", "replayId", "replayDeferred", "replayReviewed", "replayProgress"];
 const UNSUPPORTED_DATA_MESSAGE = "Saved data is from an unsupported version. Re-import your export to continue.";
 const UNAVAILABLE_STREAK_LIMIT = 10;
 const UNAVAILABLE_PAUSE_MESSAGE = "10 items in a row looked unavailable. You may be logged out or Instagram may be limiting this account. Check Instagram, then resume.";
@@ -64,14 +65,13 @@ function normalizeStoredData(data) {
         ["deferredIndex", "replayDeferredIndex", "replayIndex"].every(key =>
           entry[key] === undefined || counter(entry[key])) &&
         (entry.replayId === undefined || typeof entry.replayId === "string")))) unsupported();
-  const replayFields = ["replayIndex", "replayId", "replayDeferred", "replayReviewed", "replayProgress"];
-  if (replayFields.some(key => Object.hasOwn(data, key))) {
-    if (!counter(data.replayIndex) || data.replayIndex > data.ids.length ||
-        typeof data.replayId !== "string" || !data.replayId || !deferrals(data.replayDeferred) ||
-        (data.replayReviewed !== undefined && !importedIds(data.replayReviewed)) ||
-        !record(data.replayProgress) || !counter(data.replayProgress.decided) ||
-        !counter(data.replayProgress.total)) unsupported();
-  }
+  const validReplay = pass => record(pass) && counter(pass.replayIndex) && pass.replayIndex <= data.ids.length &&
+    typeof pass.replayId === "string" && pass.replayId && deferrals(pass.replayDeferred) &&
+    (pass.replayReviewed === undefined || importedIds(pass.replayReviewed)) && record(pass.replayProgress) &&
+    counter(pass.replayProgress.decided) && counter(pass.replayProgress.total);
+  if (replayFields.some(key => Object.hasOwn(data, key)) && !validReplay(data)) unsupported();
+  if (data.completedReplay !== undefined && !validReplay(data.completedReplay)) unsupported();
+  if (data.lastReplacementId !== undefined && typeof data.lastReplacementId !== "string") unsupported();
   return data;
 }
 
@@ -179,16 +179,13 @@ function pendingIds(data) {
 }
 
 function saveReplayProgress(data, progress) {
-  if (replayIds(data).length) {
-    data.replayProgress = { ...progress };
-    delete data.replayProgress.later;
-  } else {
-    delete data.replayIndex;
-    delete data.replayProgress;
-    delete data.replayId;
-    delete data.replayReviewed;
-    delete data.replayDeferred;
+  data.replayProgress = { decided: progress.decided, total: progress.total };
+  if (replayIds(data).length) return;
+  if (data.undoHistory?.some(entry => entry.replayId === data.replayId)) {
+    data.completedReplay = Object.fromEntries(replayFields.filter(key => Object.hasOwn(data, key))
+      .map(key => [key, data[key]]));
   }
+  for (const key of replayFields) delete data[key];
 }
 
 function nextId(run, data, reserved = []) {
@@ -288,6 +285,9 @@ function rememberDecision(data, id, url, action, inPass) {
     if (index >= 0) entry.replayDeferredIndex = index;
   }
   data.undoHistory = [...(data.undoHistory ?? []), entry].slice(-5);
+  if (data.completedReplay && !data.undoHistory.some(item => item.replayId === data.completedReplay.replayId)) {
+    delete data.completedReplay;
+  }
 }
 
 function recordDecision(data, id, decision) {
@@ -556,7 +556,8 @@ async function otherPageState(message, sender, { run, undo, canUndo, finished })
 }
 
 async function handleSummary({ run, data, undo, undoCount }) {
-  return { ...counts(data), running: Boolean(run || undo), size: run?.size, undoCount: undo && !undo.reviewing ? 0 : undoCount,
+  return { ...counts(data), running: Boolean(run || undo), size: run?.size,
+    undoCount: undo && (!undo.reviewing || committedReplacement(data, undo)) ? 0 : undoCount,
     replaying: Number.isInteger(data.replayIndex), replayProgress: replayProgress(data),
     reviewError: run?.reviewError,
     pauseMessage: (await chrome.storage.session.get("pauseMessage")).pauseMessage };
@@ -574,7 +575,8 @@ async function handleDecision(message, { run, data, undo, onUndoItem, item, firs
       throw new Error("This item is not in the current export. Choose Keep or Unsave.");
     }
     const remaining = progress ? replayIds(data) : pendingIds(data);
-    if (!undo?.next && !remaining.some(id => id !== item.id) && !run?.slots.some(slot => slot.id !== item.id)) {
+    const otherSlot = run?.slots.some(slot => slot.id !== item.id && !(slot === first && undo?.advanceInterrupted));
+    if (!undo?.next && !remaining.some(id => id !== item.id) && !otherSlot) {
       throw new Error("This is the last item left. Choose Keep or Unsave.");
     }
   }
@@ -591,8 +593,14 @@ async function handleDecision(message, { run, data, undo, onUndoItem, item, firs
     data.deferred = data.deferred.filter(id => id !== item.id);
     if (progress) data.replayDeferred = data.replayDeferred.filter(id => id !== item.id);
   }
+  if (onUndoItem) {
+    // Persist the identity of this submission before committing history and progress together.
+    undo.replacementId ??= crypto.randomUUID();
+    await chrome.storage.session.set({ undo, unavailableStreak: 0 });
+    data.lastReplacementId = undo.replacementId;
+    return handleUndoDecision(decision, { progress, samePass, inPass, data, item, first, undo, run, tab });
+  }
   await chrome.storage.session.set({ unavailableStreak: 0 });
-  if (onUndoItem) return handleUndoDecision(decision, { progress, samePass, inPass, data, item, first, undo, run, tab });
 
   if (progress) updateReplayDecision(data, progress, decision, wasDeferred, first);
 
@@ -614,6 +622,12 @@ function reverseDecision(data, undo) {
   else recordDecision(data, undo.id, undo.previous);
   if (data.ids.includes(undo.id)) {
     data.deferred = restorePosition(data.deferred, undo.id, undo.deferredIndex);
+  }
+  if (!data.replayId && undo.replayId && undo.replayId === data.completedReplay?.replayId) {
+    for (const key of replayFields) {
+      if (Object.hasOwn(data.completedReplay, key)) data[key] = data.completedReplay[key];
+    }
+    delete data.completedReplay;
   }
   if (undo.replayId && data.replayId === undo.replayId) {
     if (undo.action !== "later") data.replayProgress.decided = Math.max(0, data.replayProgress.decided - 1);
@@ -650,6 +664,7 @@ async function handleContentUndo(sender, { canUndo, data, undo }) {
 
 async function handlePopupUndo(message, { run, undo, data }) {
   const first = run?.slots[0];
+  if (committedReplacement(data, undo)) return resumeUndo(undo, false);
   if (undo && !undo.reviewing) throw new Error("Decide on the reopened item before undoing another.");
   if (undo) {
     const tab = await chrome.tabs.get(undo.tab);
@@ -688,6 +703,15 @@ async function handleUndoDecision(decision, { progress, samePass, inPass, data, 
   }
 
   await chrome.storage.local.set({ data });
+  return finishUndoDecision(decision, { data, first, undo, run, tab });
+}
+
+function committedReplacement(data, undo) {
+  if (undo?.replacementId && data.lastReplacementId === undo.replacementId) return data.undoHistory?.at(-1)?.action;
+}
+
+async function finishUndoDecision(decision, { data, first, undo, run, tab }) {
+  const item = undo;
   const advanceInterrupted = undo.advanceInterrupted || first?.id === item.id;
   if (undo.next) {
     const next = undo.next;
@@ -709,7 +733,7 @@ async function handleUndoDecision(decision, { progress, samePass, inPass, data, 
     await fill(run, data);
     return { done: false };
   }
-  if (decision === "later" || (undo.resumeDeferred && pendingIds(data).length)) {
+  if (decision === "later" || (undo.resumeDeferred && (data.replayId ? replayIds(data) : pendingIds(data)).length)) {
     const current = { size: 1, windowId: tab.windowId, slots: [] };
     await fill(current, data, item.tab);
     await refresh(current);
@@ -726,6 +750,7 @@ async function startReplay(data) {
     throw new Error("There are no saved items to review again.");
   }
   data.replayIndex = 0;
+  delete data.completedReplay;
   data.replayId = crypto.randomUUID();
   delete data.replayReviewed;
   data.replayDeferred = [];
@@ -735,9 +760,12 @@ async function startReplay(data) {
 
 function updateReplayDecision(data, progress, decision, wasDeferred, first) {
   if (decision !== "later") progress.decided++;
+  const index = data.ids.indexOf(first.id, data.replayIndex);
   if (!wasDeferred) {
-    const index = data.ids.indexOf(first.id, data.replayIndex);
     if (index !== -1) data.replayIndex = index + 1;
+  } else if (decision !== "later" && index !== -1) {
+    // Undo can rewind the cursor before an item already at the deferred tail.
+    data.replayReviewed = [...(data.replayReviewed ?? []), first.id];
   }
   saveReplayProgress(data, progress);
 }
@@ -849,6 +877,15 @@ async function receiveContent(message, sender, { run, data, undo, undoCount, und
   }
   const first = run?.slots[0];
   const item = onUndoItem ? undo : first;
+  const committed = onUndoItem && committedReplacement(data, undo);
+  if (committed && ["state", "decision", "undo"].includes(message.type)) {
+    const tab = await chrome.tabs.get(undo.tab);
+    if (!tab.active || mediaId(tab.pendingUrl || tab.url) !== undo.id) return { current: false };
+    const result = await finishUndoDecision(committed, { data, first, undo, run, tab });
+    if (message.type !== "state") return result;
+    return { current: false, handoffComplete: true, finished: result.done ? "complete" : null,
+      canUndo: result.canUndo, notice: result.notice };
+  }
   const ownsTab = first?.tab === sender.tab.id;
   const finished = matches(context, sender, message.page) || matchesRedirect(context, sender, message.page)
     ? context.kind : null;

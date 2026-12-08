@@ -744,6 +744,10 @@
     const expectedPage = location.href;
     try {
       const state = await send("state");
+      if (state?.handoffComplete) {
+        await sync();
+        return;
+      }
       if (!state?.current || location.href !== expectedPage || document.hidden) {
         throw new Error("Return to the current review item.");
       }
