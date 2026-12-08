@@ -43,6 +43,13 @@ async function popup(summary, duringInitialization, bufferTabs = []) {
 
 const base = { total: 4, pending: 0, later: 1, kept: 2, unsaved: 1, running: false, undoCount: 0 };
 
+test("Popup disables Undo when decision history is exhausted", async () => {
+  for (const undoCount of [5, 1, 0]) {
+    const p = await popup({ ...base, undoCount });
+    assert.equal(p.element("undo").disabled, undoCount === 0);
+  }
+});
+
 test("Five-tab popup reads hidden buffers in queue order and rejects a stale page", async () => {
   const p = await popup({ ...base, running: true, size: 5 }, undefined, [
     { id: "b", tab: 2, reply: { page: "https://www.instagram.com/reels/b/", seconds: 2.43 } },

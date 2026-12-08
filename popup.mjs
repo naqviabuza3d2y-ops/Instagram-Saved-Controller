@@ -38,7 +38,7 @@ async function showSummary() {
   start.disabled = !summary.running && !(summary.pending + summary.later > 0) && !summary.replaying;
   restart.hidden = summary.total === summary.unsaved + unavailable;
   pause.hidden = !summary.running;
-  undo.hidden = !summary.undoCount;
+  undo.disabled = !summary.undoCount;
   const buffers = byId("buffers");
   buffers.hidden = true;
   if (summary.size === 5 && summary.running) {
@@ -110,7 +110,7 @@ function undoLast() {
 
 undo.addEventListener("click", undoLast);
 window.addEventListener("keydown", event => {
-  if (undo.hidden || !event.ctrlKey || event.altKey || event.shiftKey || event.metaKey ||
+  if (undo.disabled || !event.ctrlKey || event.altKey || event.shiftKey || event.metaKey ||
       event.repeat || event.key.toLowerCase() !== "z") return;
   event.preventDefault();
   undoLast();

@@ -63,7 +63,7 @@
         <button data-action="kept">Keep · K</button>
         <button data-action="unsaved">Unsave · D</button>
         <button data-action="later">Review later · J</button>
-        <button id="undo" aria-keyshortcuts="Control+Z" title="Undo last unsave (Ctrl+Z)" disabled>Undo</button>
+        <button id="undo" aria-keyshortcuts="Control+Z" title="Undo last decision (Ctrl+Z)" disabled>Undo</button>
       </nav>
       <button id="restore" hidden>Retry save</button>
       <div role="status"></div>
@@ -686,8 +686,8 @@
   }
 
   function reopenedPrompt() {
-    return canUndo ? "Saved again. Choose an action or Undo the previous unsave."
-      : "Saved again. Choose Keep, Unsave, or Review later.";
+    return canUndo ? "Choose again, or undo the previous decision."
+      : "Choose Keep, Unsave, or Review later.";
   }
 
   async function restoreItem() {

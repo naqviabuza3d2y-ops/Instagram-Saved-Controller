@@ -129,6 +129,83 @@ async function afterR1() {
 }
 
 for (const size of [1, 5]) {
+  test(`Undo walks the five latest mixed decisions and accepts replacements (${size}-tab mode)`, async () => {
+    const f = fixture(["older", "a", "b", "c", "d", "e", "f"]);
+    await f.start(size);
+    for (const action of ["kept", "kept", "unsaved", "later", "kept", "unsaved"]) await f.decide(action);
+    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a", "b", "c", "d", "e"]);
+    const tab = f.session.run.slots[0].tab;
+    for (const [index, id] of ["e", "d", "c", "b", "a"].entries()) {
+      assert.deepEqual(await f.from(tab, "undo"), {});
+      assert.equal(f.tabs.get(tab).url, url(id));
+      if (id === "e" || id === "b") {
+        assert.deepEqual(await f.content("state"), { restoring: true });
+        assert.equal(f.data.decisions[id], "unsaved");
+        assert.deepEqual(await f.content("restored"), { restored: true });
+      }
+      const state = await f.content("state");
+      assert.equal(state.rereviewing, true);
+      assert.equal(state.canUndo, index < 4);
+      assert.equal(f.data.decisions[id], undefined);
+      assert.ok(!f.data.deferred.includes(id));
+      assert.equal((await f.ok({ type: "summary" })).undoCount, 4 - index);
+    }
+    assert.match((await f.content("undo")).error, /unavailable/);
+    assert.deepEqual(f.data.decisions, { older: "kept" });
+    for (const id of ["a", "b", "c", "d", "e"]) {
+      assert.equal(f.tabs.get(tab).url, url(id));
+      await f.decide(id === "b" ? "later" : "kept");
+      assert.equal((await f.content("state")).canUndo, true);
+    }
+    assert.deepEqual(f.data.deferred, ["b"]);
+    assert.equal(f.current, "f");
+    await f.decide("kept");
+    assert.equal(f.current, "b");
+    assert.equal((await f.decide("kept")).done, true);
+  });
+
+  test(`Undoing two choices on the same deferred item restores its position (${size}-tab mode)`, async () => {
+    const f = fixture(["a", "b", "c"]);
+    await f.start(size);
+    for (const action of ["later", "later", "kept", "later"]) await f.decide(action);
+    assert.equal(f.current, "b");
+    assert.deepEqual(f.data.deferred, ["b", "a"]);
+    for (const [id, deferred] of [["a", ["a", "b"]], ["c", ["a", "b"]], ["b", ["a"]], ["a", []]]) {
+      await f.content("undo");
+      assert.equal((await f.content("state")).rereviewing, true);
+      assert.equal(f.session.undo.id, id);
+      assert.deepEqual(f.data.deferred, deferred);
+    }
+    for (const id of ["a", "b", "c"]) {
+      assert.equal(f.session.undo.id, id);
+      await f.decide("kept");
+    }
+    assert.equal(f.session.run, undefined);
+    assert.deepEqual(f.data.decisions, { a: "kept", b: "kept", c: "kept" });
+  });
+
+  test(`Undo restores re-review counts, cursor and previous Keep (${size}-tab mode)`, async () => {
+    const f = fixture(["a", "b", "c"], { decisions: { a: "kept", b: "kept" } });
+    await f.start(size, "restart");
+    await f.decide("later");
+    await f.decide("kept");
+    for (const id of ["b", "a"]) {
+      await f.content("undo");
+      const state = await f.content("state");
+      assert.equal(state.rereviewing, true);
+      assert.deepEqual(state.progress, { total: 3, decided: 0, later: id === "b" ? 1 : 0 });
+    }
+    assert.deepEqual(f.data.decisions, { a: "kept", b: "kept" });
+    await f.decide("kept");
+    await f.decide("later");
+    assert.equal(f.current, "c");
+    assert.deepEqual(f.data.replayDeferred, ["b"]);
+    assert.equal(f.data.replayProgress.decided, 1);
+    await f.decide("kept");
+    assert.equal(f.current, "b");
+    assert.equal((await f.decide("kept")).done, true);
+  });
+
   test(`Consecutive Undo re-saves B then A and reviews A, B, C in order (${size}-tab mode)`, async () => {
     const f = fixture(["a", "b", "c"]);
     await f.start(size);
@@ -162,7 +239,7 @@ for (const size of [1, 5]) {
     assert.equal((await f.content("state")).current, true);
     assert.equal(f.session.undo, undefined);
     assert.deepEqual(f.data.decisions, { a: "kept", b: "unsaved" });
-    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["b"]);
+    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a", "b"]);
   });
 }
 
@@ -189,7 +266,34 @@ test("Undo navigation failures preserve the next review item in both directions"
   assert.equal((await f.content("state")).rereviewing, true);
   await f.decide("kept");
   assert.equal(f.current, "c");
-  assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a"]);
+  assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a", "b"]);
+});
+
+test("A restore interrupted after the history write can finish after a worker restart", async () => {
+  for (const decision of ["kept", "later", "unsaved"]) {
+    const f = fixture();
+    await f.start();
+    await f.decide("kept");
+    await f.decide(decision);
+    await f.content("undo");
+    const session = f.chrome.storage.session;
+    const save = session.set;
+    session.set = async values => {
+      if (values.undo?.reviewing) {
+        session.set = save;
+        throw new Error("Simulated session write failure");
+      }
+      return save(values);
+    };
+    const confirmation = decision === "unsaved" ? "restored" : "state";
+    assert.match((await f.content(confirmation)).error, /session write failure/);
+    f.restartWorker();
+    assert.equal((await f.content(confirmation)).error, undefined);
+    assert.equal((await f.content("state")).rereviewing, true);
+    assert.deepEqual(f.data.undoHistory.map(entry => entry.id), ["a"]);
+    await f.decide("kept");
+    assert.equal(f.current, "c");
+  }
 });
 
 test("A hidden unavailable preload never queues a second copy of restored reels", async () => {
@@ -233,7 +337,7 @@ test("Chained Undo after completion reviews all five restores before returning t
   }
   assert.equal(f.current, "b");
   assert.deepEqual(f.data.deferred, ["b"]);
-  assert.deepEqual(f.data.undoHistory, []);
+  assert.deepEqual(f.data.undoHistory.map(entry => entry.action), ["later", "kept", "kept", "kept", "kept"]);
   assert.equal((await f.decide("kept")).done, true);
   assert.equal(f.data.decisions.a, "unsaved");
 });
@@ -427,7 +531,7 @@ test("Worker messages omit unused fields while preserving import, recheck, and d
   assert.equal((await assertState(waiting, false)).reviewError, "Simulated handoff error");
 });
 
-test("R10: Later after Undo restores the interrupted tab and preserves history", async () => {
+test("R10: Later after Undo restores the interrupted tab and records the replacement", async () => {
   const f = fixture();
   await f.start();
   await f.decide("unsaved");
@@ -441,7 +545,7 @@ test("R10: Later after Undo restores the interrupted tab and preserves history",
   assert.deepEqual(f.data.decisions, decisions);
   assert.equal(Object.hasOwn(f.data.decisions, "a"), false);
   assert.deepEqual(f.data.deferred, ["a"]);
-  assert.deepEqual(f.data.undoHistory, history);
+  assert.deepEqual(f.data.undoHistory, [...history, { id: "a", url: url("a"), previous: null, action: "later" }]);
   assert.deepEqual(f.session.run.slots[0], interrupted);
   assert.equal(f.tabs.get(interrupted.tab).url, url("b"));
   assert.equal(f.session.undo, undefined);
@@ -542,7 +646,9 @@ test("Schema 1 stale later values are ignored across restarts and omitted on the
     assert.equal(reopened.current, "d");
     assert.deepEqual(reopened.data.replayProgress, { decided: 2, total: 4 });
     assert.deepEqual(reopened.data.replayDeferred, ["a"]);
-    assert.deepEqual(reopened.data.undoHistory, stored.undoHistory);
+    assert.deepEqual(reopened.data.undoHistory, [...stored.undoHistory, {
+      id: "c", url: url("c"), previous: "kept", action: "kept", replayId: "stored-pass", replayIndex: 2
+    }]);
   }
 });
 
@@ -597,9 +703,8 @@ test("Worker and browser restarts preserve decisions, deferral order, Undo histo
       const slots = structuredClone(f.session.run.slots);
       assert.equal(f.current, "d");
       assert.deepEqual(replay ? stored.replayDeferred : stored.deferred, ["a"]);
-      assert.equal(stored.undoHistory.length, 1);
-      assert.equal(stored.undoHistory[0].id, "b");
-      assert.equal(summary.undoCount, 1);
+      assert.deepEqual(stored.undoHistory.map(entry => entry.id), ["a", "b", "c"]);
+      assert.equal(summary.undoCount, 3);
 
       f.restartWorker();
       assert.deepEqual(await f.ok({ type: "summary" }), summary);
@@ -625,7 +730,7 @@ test("Worker and browser restarts preserve decisions, deferral order, Undo histo
       }
       const completed = await reopened.ok({ type: "summary" });
       assert.deepEqual([completed.pending, completed.later, completed.kept, completed.unsaved], [0, 0, 5, 1]);
-      assert.deepEqual(reopened.data.undoHistory, stored.undoHistory);
+      assert.deepEqual(reopened.data.undoHistory.map(entry => entry.id), ["c", "d", "e", "f", "a"]);
     }
   }
 });
@@ -726,7 +831,8 @@ test("Later during same-pass Undo preserves kept decision and moves it to the pa
   assert.equal(f.data.decisions.a, "kept");
   assert.deepEqual(f.data.replayDeferred, ["a"]);
   assert.equal(f.data.replayProgress.decided, 0);
-  assert.deepEqual(f.data.undoHistory, history);
+  assert.deepEqual(f.data.undoHistory, [...history, { id: "a", url: url("a"), previous: "kept", action: "later",
+    replayId: f.data.replayId, replayIndex: 0 }]);
   for (const id of ["b", "c", "d"]) {
     assert.equal(f.current, id);
     await f.decide("kept");

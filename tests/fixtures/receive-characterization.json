@@ -2074,7 +2074,8 @@
               "url": "https://www.instagram.com/reel/b/",
               "previous": null,
               "tab": 1,
-              "returnUrl": "https://www.instagram.com/p/a/"
+              "returnUrl": "https://www.instagram.com/p/a/",
+              "historyLength": 1
             }
           }
         ]
@@ -2145,7 +2146,8 @@
           "url": "https://www.instagram.com/reel/b/",
           "previous": null,
           "tab": 1,
-          "returnUrl": "https://www.instagram.com/p/a/"
+          "returnUrl": "https://www.instagram.com/p/a/",
+          "historyLength": 1
         }
       },
       "tabs": [
@@ -6817,7 +6819,8 @@
               "url": "https://www.instagram.com/reel/b/",
               "previous": null,
               "tab": 1,
-              "returnUrl": "https://www.instagram.com/p/a/"
+              "returnUrl": "https://www.instagram.com/p/a/",
+              "historyLength": 1
             }
           }
         ]
@@ -6888,7 +6891,8 @@
           "url": "https://www.instagram.com/reel/b/",
           "previous": null,
           "tab": 1,
-          "returnUrl": "https://www.instagram.com/p/a/"
+          "returnUrl": "https://www.instagram.com/p/a/",
+          "historyLength": 1
         }
       },
       "tabs": [
@@ -6964,7 +6968,8 @@
               "url": "https://www.instagram.com/reel/b/",
               "previous": null,
               "tab": 1,
-              "returnUrl": "https://www.instagram.com/p/a/"
+              "returnUrl": "https://www.instagram.com/p/a/",
+              "historyLength": 1
             }
           }
         ]
@@ -7022,7 +7027,8 @@
           "url": "https://www.instagram.com/reel/b/",
           "previous": null,
           "tab": 1,
-          "returnUrl": "https://www.instagram.com/p/a/"
+          "returnUrl": "https://www.instagram.com/p/a/",
+          "historyLength": 1
         }
       },
       "tabs": [
@@ -7517,7 +7523,7 @@
   "decision/kept/normal": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -7578,7 +7584,14 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": null
+                }
+              ]
             }
           }
         ]
@@ -7648,7 +7661,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       }
@@ -7671,7 +7684,14 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": null
+            }
+          ]
         }
       },
       "session": {
@@ -7724,7 +7744,7 @@
   "decision/kept/five": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -7785,7 +7805,14 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": null
+                }
+              ]
             }
           }
         ]
@@ -7869,7 +7896,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       },
@@ -7910,7 +7937,14 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": null
+            }
+          ]
         }
       },
       "session": {
@@ -7962,7 +7996,7 @@
   "decision/kept/replay": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -8023,7 +8057,16 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": [],
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": null,
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
+                }
+              ],
               "replayIndex": 1,
               "replayId": "existing-pass",
               "replayDeferred": [],
@@ -8100,7 +8143,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       }
@@ -8123,7 +8166,16 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": [],
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": null,
+              "replayId": "existing-pass",
+              "replayIndex": 0
+            }
+          ],
           "replayIndex": 1,
           "replayId": "existing-pass",
           "replayDeferred": [],
@@ -8243,7 +8295,14 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": "kept"
+                }
+              ]
             }
           }
         ]
@@ -8292,7 +8351,14 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": "kept"
+            }
+          ]
         }
       },
       "session": {
@@ -8344,7 +8410,7 @@
   "decision/kept/standalone Undo": {
     "response": {
       "done": true,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -8405,7 +8471,14 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": "kept"
+                }
+              ]
             }
           }
         ]
@@ -8433,7 +8506,7 @@
         "args": [
           {
             "done": true,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       }
@@ -8456,7 +8529,14 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": "kept"
+            }
+          ]
         }
       },
       "session": {
@@ -8560,7 +8640,16 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": [],
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "kept",
+                  "previous": "kept",
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
+                }
+              ],
               "replayIndex": 0,
               "replayId": "existing-pass",
               "replayDeferred": [],
@@ -8619,7 +8708,16 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": [],
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "kept",
+              "previous": "kept",
+              "replayId": "existing-pass",
+              "replayIndex": 0
+            }
+          ],
           "replayIndex": 0,
           "replayId": "existing-pass",
           "replayDeferred": [],
@@ -8746,6 +8844,7 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": null
                 }
               ]
@@ -8845,6 +8944,7 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": null
             }
           ]
@@ -8965,6 +9065,7 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": null
                 }
               ]
@@ -9096,6 +9197,7 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": null
             }
           ]
@@ -9215,8 +9317,10 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": null,
-                  "replayId": "existing-pass"
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
                 }
               ],
               "replayIndex": 1,
@@ -9322,8 +9426,10 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": null,
-              "replayId": "existing-pass"
+              "replayId": "existing-pass",
+              "replayIndex": 0
             }
           ],
           "replayIndex": 1,
@@ -9449,6 +9555,7 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": "kept"
                 }
               ]
@@ -9504,6 +9611,7 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": "kept"
             }
           ]
@@ -9623,6 +9731,7 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": "kept"
                 }
               ]
@@ -9680,6 +9789,7 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": "kept"
             }
           ]
@@ -9790,8 +9900,10 @@
                 {
                   "id": "a",
                   "url": "https://www.instagram.com/p/a/",
+                  "action": "unsaved",
                   "previous": "kept",
-                  "replayId": "existing-pass"
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
                 }
               ],
               "replayIndex": 0,
@@ -9856,8 +9968,10 @@
             {
               "id": "a",
               "url": "https://www.instagram.com/p/a/",
+              "action": "unsaved",
               "previous": "kept",
-              "replayId": "existing-pass"
+              "replayId": "existing-pass",
+              "replayIndex": 0
             }
           ],
           "replayIndex": 0,
@@ -9921,7 +10035,7 @@
   "decision/later/normal": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -9982,7 +10096,14 @@
               "deferred": [
                 "a"
               ],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": null
+                }
+              ]
             }
           }
         ]
@@ -10052,7 +10173,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       }
@@ -10075,7 +10196,14 @@
           "deferred": [
             "a"
           ],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": null
+            }
+          ]
         }
       },
       "session": {
@@ -10128,7 +10256,7 @@
   "decision/later/five": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -10189,7 +10317,14 @@
               "deferred": [
                 "a"
               ],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": null
+                }
+              ]
             }
           }
         ]
@@ -10336,7 +10471,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       },
@@ -10377,7 +10512,14 @@
           "deferred": [
             "a"
           ],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": null
+            }
+          ]
         }
       },
       "session": {
@@ -10444,7 +10586,7 @@
   "decision/later/replay": {
     "response": {
       "done": false,
-      "canUndo": false
+      "canUndo": true
     },
     "effects": [
       {
@@ -10503,7 +10645,16 @@
               },
               "decisions": {},
               "deferred": [],
-              "undoHistory": [],
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": null,
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
+                }
+              ],
               "replayIndex": 1,
               "replayId": "existing-pass",
               "replayDeferred": [
@@ -10583,7 +10734,7 @@
         "args": [
           {
             "done": false,
-            "canUndo": false
+            "canUndo": true
           }
         ]
       }
@@ -10604,7 +10755,16 @@
           },
           "decisions": {},
           "deferred": [],
-          "undoHistory": [],
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": null,
+              "replayId": "existing-pass",
+              "replayIndex": 0
+            }
+          ],
           "replayIndex": 1,
           "replayId": "existing-pass",
           "replayDeferred": [
@@ -10729,7 +10889,14 @@
               "deferred": [
                 "a"
               ],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": "kept"
+                }
+              ]
             }
           }
         ]
@@ -10780,7 +10947,14 @@
           "deferred": [
             "a"
           ],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": "kept"
+            }
+          ]
         }
       },
       "session": {
@@ -10894,7 +11068,14 @@
               "deferred": [
                 "a"
               ],
-              "undoHistory": []
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": "kept"
+                }
+              ]
             }
           }
         ]
@@ -10974,7 +11155,14 @@
           "deferred": [
             "a"
           ],
-          "undoHistory": []
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": "kept"
+            }
+          ]
         }
       },
       "session": {
@@ -11086,7 +11274,16 @@
                 "a": "kept"
               },
               "deferred": [],
-              "undoHistory": [],
+              "undoHistory": [
+                {
+                  "id": "a",
+                  "url": "https://www.instagram.com/p/a/",
+                  "action": "later",
+                  "previous": "kept",
+                  "replayId": "existing-pass",
+                  "replayIndex": 0
+                }
+              ],
               "replayIndex": 0,
               "replayId": "existing-pass",
               "replayDeferred": [
@@ -11145,7 +11342,16 @@
             "a": "kept"
           },
           "deferred": [],
-          "undoHistory": [],
+          "undoHistory": [
+            {
+              "id": "a",
+              "url": "https://www.instagram.com/p/a/",
+              "action": "later",
+              "previous": "kept",
+              "replayId": "existing-pass",
+              "replayIndex": 0
+            }
+          ],
           "replayIndex": 0,
           "replayId": "existing-pass",
           "replayDeferred": [

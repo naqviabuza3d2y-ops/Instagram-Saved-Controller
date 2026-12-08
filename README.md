@@ -11,7 +11,7 @@ Review your Instagram saved posts one at a time and decide what to do with each:
 - **One-by-one review** of your saved posts, reels and IGTV links, right on Instagram.
 - **Three decisions:** Keep, Unsave (uses Instagram's own bookmark button and verifies it changed), or Review later (moves the item to the end of the queue).
 - **Keyboard shortcuts** for fast triage.
-- **Undo** for your last five unsaves (`Ctrl+Z`).
+- **Undo** for your last five decisions (`Ctrl+Z`).
 - **Two modes:** a single reusable tab, or a five-tab queue that preloads upcoming items.
 - **Automatic skipping of removed posts**, including posts where Instagram redirects the tab to the creator's profile instead of showing an error. The review keeps going instead of stopping.
 - **Pause and resume**, with progress saved as you go.
@@ -93,7 +93,7 @@ If an update fails, read the console error and leave Chrome on the existing vers
 | `D` | Unsave |
 | `J` | Review later |
 | `M` | Mute / unmute the current video |
-| `Ctrl+Z` | Undo the most recent unsave |
+| `Ctrl+Z` | Undo the most recent Keep, Review later, or Unsave |
 
 Shortcuts are ignored while you are typing in a text field. You can also drag the review bar by its grip, or focus the grip and use the arrow keys.
 
@@ -107,9 +107,9 @@ Summary categories (new, review later, kept, unsaved, and unavailable) are disjo
 
 ### Undo
 
-Click **Undo** or press `Ctrl+Z` to re-save the most recently unsaved post in the current review tab. Once Instagram confirms the save, you can press Undo again to re-save the preceding item. Posts and reels share one history of the last five unsaves. A failed restore stays in the history so you can retry.
+Click **Undo** or press `Ctrl+Z` to reopen your last decision. Keep and Review later leave the Instagram bookmark alone. Undoing an Unsave re-saves the item and waits for Instagram to confirm. If that fails, you can retry. Posts and reels share one history of your five most recent choices, including choices you make on reopened items.
 
-For example, if you unsaved A and B and are reviewing C, press Undo twice to re-save B and then A. Press `K` to keep A. B is still saved and opens next. Press `D` to unsave B and return to C.
+For example, if you kept A and unsaved B, press Undo to re-save B. Press Undo again to reopen A. Choose again on A, then B, and the review continues where you left off.
 
 ### Checking a creator's profile
 
