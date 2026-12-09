@@ -63,7 +63,7 @@
         <button data-action="kept">Keep · K</button>
         <button data-action="unsaved">Unsave · D</button>
         <button data-action="later">Review later · J</button>
-        <button id="undo" aria-keyshortcuts="Control+Z" title="Undo last unsave (Ctrl+Z)" disabled>Undo</button>
+        <button id="undo" aria-keyshortcuts="Control+Z" title="Undo last decision (Ctrl+Z)" disabled>Undo</button>
       </nav>
       <button id="restore" hidden>Retry save</button>
       <div role="status"></div>
@@ -255,7 +255,7 @@
       const { total, decided, later } = state.progress;
       progress.textContent = `${decided} / ${total} decided · ${later} review later`;
       if (state.rereviewing && !busy && !status.textContent) {
-        status.textContent = "Reopened item. Choose Keep, Unsave, or Review later.";
+        status.textContent = reopenedPrompt();
       }
       if (!host.isConnected) document.documentElement.append(host);
       if (!audioBusy) setAudio(Boolean(state.muted));
@@ -685,6 +685,11 @@
     throw new Error("Couldn’t verify the bookmark changed. Check Instagram before trying again.");
   }
 
+  function reopenedPrompt() {
+    return canUndo ? "Choose again, or undo the previous decision."
+      : "Choose Keep, Unsave, or Review later.";
+  }
+
   async function restoreItem() {
     if (!restoring || busy || document.hidden) return;
     attemptedRestore = true;
@@ -699,8 +704,8 @@
       if (!result?.restored) throw new Error(result?.error || "The undo tab changed. Try Undo again.");
       restoring = false;
       attemptedRestore = false;
-      status.textContent = "Saved again. Choose Keep, Unsave, or Review later.";
       await sync();
+      if (current && location.href === expectedPage) status.textContent = reopenedPrompt();
     } catch (error) {
       status.textContent = error.message;
       restore.hidden = false;
@@ -739,6 +744,10 @@
     const expectedPage = location.href;
     try {
       const state = await send("state");
+      if (state?.handoffComplete) {
+        await sync();
+        return;
+      }
       if (!state?.current || location.href !== expectedPage || document.hidden) {
         throw new Error("Return to the current review item.");
       }

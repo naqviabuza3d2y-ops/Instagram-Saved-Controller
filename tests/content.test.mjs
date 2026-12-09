@@ -706,6 +706,29 @@ test("Failed unsave verification keeps the item open and sends no decision", asy
   assert.equal(f.clicks, 1);
 });
 
+test("Reopened Keep and Later show the decision controls without clicking a bookmark", async () => {
+  const f = await fixture({ bookmarks: [{ saved: true, icon: true }],
+    state: { current: true, rereviewing: true, canUndo: false, detectUnavailable: false } });
+  assert.equal(f.element("undo").disabled, true);
+  f.state.canUndo = true;
+  await f.refresh();
+  assert.equal(f.element("undo").disabled, false);
+  await f.action("kept");
+  assert.equal(f.count("decision"), 1);
+  assert.equal(f.count("restored"), 0);
+  assert.equal(f.clicks, 0);
+});
+
+test("A recovered handoff refreshes the review bar before another Unsave can click Instagram", async () => {
+  const f = await fixture({ bookmarks: [{ saved: true, icon: true }] });
+  Object.assign(f.state, { current: false, handoffComplete: true, finished: "complete", canUndo: true });
+  await f.action("unsaved");
+  assert.equal(f.clicks, 0);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.element("progress").textContent, "Review queue complete");
+  assert.equal(f.element("undo").disabled, false);
+});
+
 test("Restore saves the DOM bookmark, confirms restoration, and allows a review decision", async () => {
   const f = await fixture({ bookmarks: [{ saved: false, icon: true }], state: { restoring: true } });
   assert.equal(f.clicks, 1);
@@ -717,7 +740,7 @@ test("Restore saves the DOM bookmark, confirms restoration, and allows a review 
   assert.equal(f.count("decision"), 0);
   assert.equal(f.element("restore").hidden, true);
   assert.equal(f.element("bar").hidden, false);
-  assert.equal(f.element("status").textContent, "Saved again. Choose Keep, Unsave, or Review later.");
+  assert.equal(f.element("status").textContent, "Choose Keep, Unsave, or Review later.");
   await f.action("kept");
   assert.equal(f.messages.find(message => message.type === "decision").decision, "kept");
   assert.equal(f.clicks, 1);
