@@ -572,19 +572,30 @@
     return true;
   }
 
-  function unavailableSignals() {
-    const main = document.querySelector("main, [role='main']");
+  function pageMessages(scope) {
     // Instagram also renders this error in plain spans, without any heading role.
     // Exclude post/quoted content and containers wrapping it, so a caption or
     // comment cannot become page-level evidence when its media is offscreen.
     const content = 'article, [role="article"], blockquote, q, pre, code, [contenteditable], [role="textbox"]';
-    const titles = [...(main?.querySelectorAll('h1, h2, [role="heading"], p, span, div') ?? [])]
+    return [...(scope?.querySelectorAll('h1, h2, [role="heading"], p, span, div') ?? [])]
       .filter(element => visible(element) && !element.closest(content) && !element.querySelector(content))
       .map(element => (element.innerText ?? element.textContent ?? "").slice(0, 3000)
         .replace(/’/g, "'").replace(/\s+/g, " ").trim().toLowerCase().split(/[.!?]/, 1)[0]);
+  }
+
+  function unavailableSignals() {
+    const titles = pageMessages(document.querySelector("main, [role='main']"));
     const signals = UNAVAILABLE_PHRASES.filter(phrase => titles.some(title =>
       title === phrase || title === "sorry, " + phrase
     )).map(phrase => `text: ${phrase}`);
+    const loadErrorTitle = /^page couldn['’]t load\s*•\s*instagram$/i.test(document.title.trim());
+    const detail = "there's an issue and the page could not be loaded";
+    // The full-page error can render outside main. Require visible corroboration
+    // even when the document title matches, since SPA navigation can leave it stale.
+    const loadMessages = loadErrorTitle && !titles.includes(detail) ? pageMessages(document.body) : titles;
+    if (loadMessages.includes(detail) && (loadErrorTitle || loadMessages.includes("something went wrong"))) {
+      signals.push("text: page could not be loaded");
+    }
     const navigation = performance.getEntriesByType("navigation")[0];
     // A navigation entry can outlive a page change made by Instagram's SPA.
     if (navigation?.responseStatus === 404 &&
