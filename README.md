@@ -128,7 +128,7 @@ Deleted or removed posts are skipped automatically and recorded as **unavailable
 - If **10 items in a row** look unavailable, the review pauses automatically. This protects you if you are logged out or Instagram is limiting your account. Check Instagram, then resume.
 - While paused, **Recheck unavailable items** makes them pending again.
 
-On post/reel URLs, detection looks for no bookmark control, no visible media, and either the English error text "this page isn't available" or a 404 response, confirmed again about 1.2 seconds later. It recognizes both headings and plain-text error messages in the main content area, including errors delivered with a successful HTTP response. Captions, comments inside posts, and quoted text are excluded.
+On post/reel URLs, detection checks for a 404 response or Instagram’s English unavailable-page text and confirms it again about 1.2 seconds later. This includes “this page isn't available” and the “Something went wrong” screen that says “There's an issue and the page could not be loaded.” A matching “Page couldn't load • Instagram” tab title lets the detector recognize that detail outside the main content area. Visible media or a bookmark control prevents a skip. Captions, comments inside posts, and quoted text are excluded.
 
 ## Privacy and permissions
 

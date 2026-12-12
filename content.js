@@ -572,19 +572,48 @@
     return true;
   }
 
-  function unavailableSignals() {
-    const main = document.querySelector("main, [role='main']");
+  function pageMessages(scope) {
     // Instagram also renders this error in plain spans, without any heading role.
     // Exclude post/quoted content and containers wrapping it, so a caption or
     // comment cannot become page-level evidence when its media is offscreen.
     const content = 'article, [role="article"], blockquote, q, pre, code, [contenteditable], [role="textbox"]';
-    const titles = [...(main?.querySelectorAll('h1, h2, [role="heading"], p, span, div') ?? [])]
+    return [...(scope?.querySelectorAll('h1, h2, [role="heading"], p, span, div') ?? [])]
       .filter(element => visible(element) && !element.closest(content) && !element.querySelector(content))
-      .map(element => (element.innerText ?? element.textContent ?? "").slice(0, 3000)
-        .replace(/’/g, "'").replace(/\s+/g, " ").trim().toLowerCase().split(/[.!?]/, 1)[0]);
+      .map(element => ({ element, text: (element.innerText ?? element.textContent ?? "").slice(0, 3000)
+        .replace(/’/g, "'").replace(/\s+/g, " ").trim().toLowerCase() }));
+  }
+
+  function hasLoadErrorPanel(messages) {
+    const headingParents = new Set(messages.filter(message => message.text === "something went wrong")
+      .map(message => message.element.parentElement));
+    return messages.some(({ element, text }) => {
+      if (!/^there's an issue and the page could not be loaded\.?$/.test(text) ||
+          !headingParents.has(element.parentElement)) return false;
+      // Article-free reels can keep captions and comments visible after their
+      // video has scrolled away. Check the enclosing panel for a player by DOM
+      // membership, independently of viewport visibility.
+      for (let panel = element.parentElement; panel; panel = panel.parentElement) {
+        if (panel.querySelector("video")) return false;
+        if (panel === document.body || panel.matches("main, [role='main']") ||
+            panel.parentElement?.matches("main, [role='main'], body")) break;
+      }
+      return true;
+    });
+  }
+
+  function unavailableSignals() {
+    const main = document.querySelector("main, [role='main']");
+    const messages = pageMessages(main);
+    const titles = messages.map(({ text }) => text.split(/[.!?]/, 1)[0]);
     const signals = UNAVAILABLE_PHRASES.filter(phrase => titles.some(title =>
       title === phrase || title === "sorry, " + phrase
     )).map(phrase => `text: ${phrase}`);
+    const loadErrorTitle = /^page couldn['’]t load\s*•\s*instagram$/i.test(document.title.trim());
+    // The title expands the search outside main. Both lines must still belong
+    // to the same panel even if Instagram has left a stale error title in place.
+    if (hasLoadErrorPanel(messages) || (loadErrorTitle && hasLoadErrorPanel(pageMessages(document.body)))) {
+      signals.push("text: page could not be loaded");
+    }
     const navigation = performance.getEntriesByType("navigation")[0];
     // A navigation entry can outlive a page change made by Instagram's SPA.
     if (navigation?.responseStatus === 404 &&
