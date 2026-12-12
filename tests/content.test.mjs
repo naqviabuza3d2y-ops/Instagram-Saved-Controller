@@ -15,6 +15,7 @@ async function fixture(options = {}) {
   const messages = [];
   const debug = [];
   const errors = [];
+  const positionWrites = [];
   const elements = new Map();
   const observers = new Set();
   let runtimeListener;
@@ -280,7 +281,8 @@ async function fixture(options = {}) {
     console: { debug(...args) { debug.push(args.join(" ")); }, error(error) { errors.push(error); } },
     chrome: {
       storage: {
-        local: { async get() { return { reviewBarPosition: options.position }; }, async set() {} },
+        local: { async get() { return { reviewBarPosition: options.position }; },
+          async set(values) { positionWrites.push(structuredClone(values)); } },
         onChanged: { addListener() {} }
       },
       runtime: {
@@ -332,7 +334,7 @@ async function fixture(options = {}) {
   }
   await flush();
   return {
-    document, window, state, media, element, shadow, host, location, messages, debug, tick, bookmarkControls, bookmarkArticles,
+    document, window, state, media, element, shadow, host, location, messages, debug, tick, bookmarkControls, bookmarkArticles, positionWrites,
     get navigationReads() { return navigationReads; }, get clicks() { return clicks; },
     get observerCount() { return observers.size; },
     count(type) { return messages.filter(message => message.type === type).length; },
@@ -344,10 +346,21 @@ async function fixture(options = {}) {
       await flush();
     },
     async keydown(key, extra = {}) {
-      const event = { key, isTrusted: true, target: { closest() { return null; } },
-        preventDefault() { this.defaultPrevented = true; }, stopPropagation() {},
-        stopImmediatePropagation() {}, ...extra };
-      for (const callback of window.events.get("keydown") ?? []) callback(event);
+      const focusedGrip = shadow.activeElement === element("grip");
+      const event = { key, isTrusted: true, target: focusedGrip ? host : { closest() { return null; } },
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.immediatePropagationStopped = this.propagationStopped = true; }, ...extra };
+      // Window capture precedes the target listener. A closed shadow root
+      // retargets the focused grip's event to the host outside that root.
+      for (const callback of window.events.get("keydown") ?? []) {
+        callback(event);
+        if (event.immediatePropagationStopped) break;
+      }
+      if (focusedGrip && !event.propagationStopped) {
+        event.target = element("grip");
+        for (const callback of element("grip").events.get("keydown") ?? []) callback(event);
+      }
       await flush();
       return event;
     },
@@ -390,6 +403,28 @@ test("Right Arrow keeps the current post and Left Arrow verifies Unsave", async 
     assert.deepEqual(f.messages.filter(message => message.type === "decision").map(message => message.decision), [decision]);
     assert.equal(f.clicks, clicks);
     assert.equal(f.bookmarkControls[0].saved, decision === "kept");
+  }
+});
+
+test("Focused grip moves horizontally before arrows resume normal review after blur", async () => {
+  for (const [key, offset, decision] of [["ArrowLeft", -16, "unsaved"], ["ArrowRight", 16, "kept"]]) {
+    const f = await fixture({ bookmarks: [{ saved: true, icon: true }] });
+    f.document.activeElement = f.host;
+    f.shadow.activeElement = f.element("grip");
+    const event = await f.keydown(key);
+    await f.tick(160);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(f.clicks, 0);
+    assert.equal(f.count("decision"), 0);
+    assert.deepEqual(f.positionWrites, [{ reviewBarPosition: { x: (200 + offset) / 780, y: 100 / 700 } }]);
+    assert.equal(f.element("bar").style.left, `${(200 + offset) / 780 * 100}%`);
+
+    f.shadow.activeElement = null;
+    f.document.activeElement = null;
+    await f.keydown(key);
+    await f.tick(160);
+    assert.deepEqual(f.messages.filter(message => message.type === "decision").map(message => message.decision), [decision]);
+    assert.equal(f.clicks, decision === "unsaved" ? 1 : 0);
   }
 });
 

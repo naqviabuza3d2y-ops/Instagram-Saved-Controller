@@ -818,6 +818,9 @@
       return;
     }
     if (!current || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+    // Outside the closed shadow root, event.target is the host. Let the
+    // focused grip receive its arrows before consuming review shortcuts.
+    if (shadow.activeElement === grip && ["arrowleft", "arrowright"].includes(key)) return;
     const decision = { arrowright: "kept", arrowleft: "unsaved", j: "later" }[key];
     const audioKey = key === "m";
     if (!decision && !audioKey) return;
