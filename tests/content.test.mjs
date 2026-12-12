@@ -862,6 +862,22 @@ test("Detection normalizes curly apostrophes and case", async () => {
 const loadError = { title: "Page couldn't load • Instagram", text: "Something went wrong",
   errorTag: "h2", errorDetail: "There's an issue and the page could not be loaded.", responseStatus: 200 };
 
+for (const title of ["Instagram", loadError.title]) {
+  test("Valid article-free reel keeps caption and comment out of load-error detection: " + title, async () => {
+    const f = await fixture({ title, text: "A loaded reel", offscreen: true, reelPlayer: true,
+      bookmarks: [{ saved: true }], captionText: loadError.errorDetail,
+      commentText: loadError.text, commentHeading: true });
+    assert.equal(f.bookmarkArticles[0].localName, "div");
+    assert.ok(f.media[0].getBoundingClientRect().top > 800);
+    await f.tick(12000);
+    await f.mutate();
+    await f.tick(1500);
+    assert.equal(f.count("unavailable"), 0);
+    assert.equal(f.clicks, 0);
+    assert.equal(f.element("bar").hidden, false);
+  });
+}
+
 for (const outsideMain of [false, true]) {
   test("Instagram load error is confirmed once on a queued post, outside main: " + outsideMain, async () => {
     const f = await fixture({ ...loadError, url: "https://www.instagram.com/p/example/", errorOutsideMain: outsideMain });
