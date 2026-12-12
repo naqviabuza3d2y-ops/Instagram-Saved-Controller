@@ -60,8 +60,8 @@
         <button id="audio" aria-keyshortcuts="M" aria-label="Mute video" title="Mute video (M)">Mute</button>
       </header>
       <nav aria-label="Review actions">
-        <button data-action="kept">Keep · K</button>
-        <button data-action="unsaved">Unsave · D</button>
+        <button data-action="kept" aria-keyshortcuts="ArrowRight">Keep · →</button>
+        <button data-action="unsaved" aria-keyshortcuts="ArrowLeft">Unsave · ←</button>
         <button data-action="later">Review later · J</button>
         <button id="undo" aria-keyshortcuts="Control+Z" title="Undo last decision (Ctrl+Z)" disabled>Undo</button>
       </nav>
@@ -818,7 +818,10 @@
       return;
     }
     if (!current || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
-    const decision = { k: "kept", d: "unsaved", j: "later" }[key];
+    // Outside the closed shadow root, event.target is the host. Let the
+    // focused grip receive its arrows before consuming review shortcuts.
+    if (shadow.activeElement === grip && ["arrowleft", "arrowright"].includes(key)) return;
+    const decision = { arrowright: "kept", arrowleft: "unsaved", j: "later" }[key];
     const audioKey = key === "m";
     if (!decision && !audioKey) return;
     event.preventDefault();

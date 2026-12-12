@@ -89,8 +89,8 @@ If an update fails, read the console error and leave Chrome on the existing vers
 
 | Key | Action |
 |---|---|
-| `K` | Keep |
-| `D` | Unsave |
+| `→` (Right Arrow) | Keep |
+| `←` (Left Arrow) | Unsave |
 | `J` | Review later |
 | `M` | Mute / unmute the current video |
 | `Ctrl+Z` | Undo the most recent Keep, Review later, or Unsave |
