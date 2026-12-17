@@ -6,6 +6,8 @@
   const NOTICE_SIDE = "left";
   const NOTICE_OFFSET_PX = 96;
   const NOTICE_DURATION_MS = 4000;
+  const permalink = /^\/(?:p|reels?|tv)\/([\w-]+)\/?$/;
+  const loadingText = /^\/reels?\//.test(location.pathname) ? "Loading reel…" : "Loading post…";
   let current = false;
   let canUndo = false;
   let restoring = false;
@@ -15,6 +17,10 @@
   let audioBusy = false;
   let drag;
   let page = location.href;
+  // The launch hint can only suppress keys. The worker confirms ownership
+  // for both the current item and waiting preloads on every sync.
+  const pageId = () => permalink.exec(location.pathname)?.[1];
+  let queueId = location.hash === "#isr-queue" ? pageId() : null;
   let detection;
   let warmup;
   let pendingNotice = 0;
@@ -189,6 +195,7 @@
   }
 
   function showFinished(count = 0) {
+    queueId = null;
     finished = true;
     bar.hidden = false;
     if (count > 0) pendingNotice = count;
@@ -200,6 +207,7 @@
   }
 
   function showReviewError(message) {
+    queueId = null;
     current = false;
     canUndo = false;
     finished = false;
@@ -212,11 +220,13 @@
   }
 
   async function sync() {
+    if (document.readyState === "loading") return;
     const requestedPage = location.href;
     const wasReviewing = current || Boolean(detection) || finished;
     try {
       const state = await send("state");
       if (requestedPage !== location.href) return;
+      queueId = state?.fiveTab ? pageId() : null;
       if (state?.error) throw new Error(state.error);
       if (state?.reviewError) {
         showReviewError(state.reviewError);
@@ -252,6 +262,7 @@
       }
       showActions(true);
       bar.hidden = false;
+      updateLoadingStatus();
       const { total, decided, later } = state.progress;
       progress.textContent = `${decided} / ${total} decided · ${later} review later`;
       if (state.rereviewing && !busy && !status.textContent) {
@@ -266,6 +277,7 @@
         warmup = undefined;
       }
     } catch (error) {
+      queueId = null;
       current = false;
       canUndo = false;
       stopDetection();
@@ -388,6 +400,7 @@
     if (event.isTrusted) toggleAudio();
   });
   document.addEventListener("visibilitychange", applyAudio);
+  document.addEventListener("loadeddata", updateLoadingStatus, true);
   for (const event of ["loadedmetadata", "play", "playing"]) {
     document.addEventListener(event, event => {
       if (event.target instanceof HTMLVideoElement) {
@@ -400,7 +413,6 @@
     if (event.target.localName === "img") availableMedia(detection);
   }, true);
 
-  const permalink = /^\/(?:p|reels?|tv)\/([\w-]+)\/?$/;
   const bookmarkLabels = new Map([
     ["save", false], ["save post", false], ["save reel", false],
     ["unsave", true], ["unsave post", true], ["unsave reel", true], ["remove from saved", true]
@@ -416,17 +428,30 @@
     send("browse").catch(() => {});
   }, true);
 
-  function hasMedia(scope) {
+  function hasMedia(scope, requireFrame = false) {
     return [...scope.querySelectorAll("video, img, canvas")].some(element => {
       if (!visible(element)) return false;
-      if (element.localName === "video") return true;
+      if (element.localName === "video") return !requireFrame || element.readyState >= 2;
+      if (requireFrame && element.localName === "img" && !element.naturalWidth) return false;
       const rect = element.getBoundingClientRect();
       return rect.width * rect.height >= 120 * 120;
     });
   }
 
+  // A visible but empty player still protects against false unavailable skips.
+  // For a decision, recheck the live page in case a preload was replaced.
+  function arrowsReady() {
+    return current && detection?.page === location.href && detection.available &&
+      !detection.reporting && (hasMedia(document, true) || Boolean(bookmark()));
+  }
+
+  function updateLoadingStatus() {
+    if (!queueId || !current || busy || (status.textContent && status.textContent !== loadingText)) return;
+    status.textContent = arrowsReady() ? "" : loadingText;
+  }
+
   function bookmarkScope() {
-    const shortcode = permalink.exec(location.pathname)?.[1];
+    const shortcode = pageId();
     if (!shortcode) return null;
     const dialogs = [...document.querySelectorAll('dialog, [role="dialog"]')]
       .filter(dialog => visible(dialog) && hasMedia(dialog));
@@ -535,6 +560,7 @@
       if (location.href !== check.page || result?.ignored) return;
       if (result?.error) throw new Error(result.error);
       if (check !== detection) return;
+      queueId = null;
       current = false;
       canUndo = Boolean(result?.canUndo);
       if (result?.paused) {
@@ -563,6 +589,7 @@
     if (!bookmark() && !hasMedia(document)) return false;
     clearTimeout(check.timer);
     check.available = true;
+    updateLoadingStatus();
     check.stopped = true;
     if (!check.readinessSent) {
       check.readinessSent = true;
@@ -627,6 +654,7 @@
     if (check !== detection || check.page !== location.href || !check.stopped || check.reporting) return false;
     if (!unavailableSignals().length || bookmark() || hasMedia(document)) return false;
     check.available = false;
+    updateLoadingStatus();
     check.stopped = false;
     check.since = null;
     check.deadline = Date.now() + UNAVAILABLE_TIMEOUT_MS;
@@ -672,7 +700,9 @@
         // Instagram may replace the initial render with an error at the same URL.
         check.renderTimer = setTimeout(() => {
           check.renderTimer = undefined;
-          resumeDetection(check);
+          if (!resumeDetection(check) && queueId && current && status.textContent === loadingText) {
+            availableMedia(check);
+          }
         }, UNAVAILABLE_POLL_MS);
       });
       detection = check;
@@ -808,9 +838,24 @@
     });
   }
   window.addEventListener("keydown", event => {
-    if (busy || !event.isTrusted || event.repeat || event.altKey || event.shiftKey ||
+    if (!event.isTrusted || event.altKey || event.shiftKey ||
         event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"]')) return;
     const key = event.key.toLowerCase();
+    const arrow = key === "arrowleft" || key === "arrowright";
+    // Outside the closed shadow root the target is the host. The grip owns its arrows.
+    if (arrow && shadow.activeElement === grip) return;
+    if (arrow && queueId) {
+      if (queueId !== pageId() || document.hidden || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+      // Consume even repeats and presses during promotion or bookmark verification.
+      // Never replay a blocked key against a later item.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!busy && !event.repeat && arrowsReady()) {
+        decide(key === "arrowright" ? "kept" : "unsaved");
+      }
+      return;
+    }
+    if (busy || event.repeat) return;
     if (canUndo && event.ctrlKey && !event.metaKey && key === "z") {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -818,9 +863,6 @@
       return;
     }
     if (!current || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
-    // Outside the closed shadow root, event.target is the host. Let the
-    // focused grip receive its arrows before consuming review shortcuts.
-    if (shadow.activeElement === grip && ["arrowleft", "arrowright"].includes(key)) return;
     const decision = { arrowright: "kept", arrowleft: "unsaved", j: "later" }[key];
     const audioKey = key === "m";
     if (!decision && !audioKey) return;
@@ -847,6 +889,7 @@
     }
     cancelWarmup();
     page = location.href;
+    if (queueId !== pageId()) queueId = null;
     current = false;
     canUndo = false;
     restoring = false;
@@ -859,5 +902,6 @@
     hideReview();
     sync();
   }, 500);
-  sync();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sync, { once: true });
+  else sync();
 })();

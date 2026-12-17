@@ -4,6 +4,8 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 const source = await readFile(new URL("../content.js", import.meta.url), "utf8");
+const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
+const queueUrl = "https://www.instagram.com/reel/a/#isr-queue";
 const errorText = "Sorry, this page isn't available. The link you followed may be broken.";
 
 // A small simulated DOM and virtual clock exercise the actual content script.
@@ -78,6 +80,7 @@ async function fixture(options = {}) {
   host.attachShadow = () => shadow;
   element("unavailable-notice").hidden = true;
   const document = new Element("document");
+  document.readyState = options.loading ? "loading" : "complete";
   document.title = options.title ?? "Instagram";
   document.hidden = options.hidden ?? false;
   const media = options.media ? [new Video()] : [];
@@ -242,7 +245,8 @@ async function fixture(options = {}) {
     }
   }
   document.createElement = () => host;
-  document.documentElement = { append(node) { node.isConnected = true; } };
+  const root = { append(node) { node.isConnected = true; } };
+  document.documentElement = options.loading ? null : root;
   document.querySelector = selector => document.body.querySelector(selector);
   document.querySelectorAll = selector => {
     if (selector === "video, img, canvas") return media;
@@ -289,7 +293,10 @@ async function fixture(options = {}) {
         onMessage: { addListener(callback) { runtimeListener = callback; } },
         async sendMessage(message) {
           messages.push(structuredClone(message));
-          if (message.type === "state") return structuredClone(state);
+          if (message.type === "state") {
+            if (options.waitForState) await options.waitForState;
+            return structuredClone(state);
+          }
           if (message.type === "decision") return options.decisionResult ?? { done: false };
           if (message.type === "restored") {
             Object.assign(state, { restoring: false, current: true, rereviewing: true, detectUnavailable: false });
@@ -369,6 +376,12 @@ async function fixture(options = {}) {
       await flush();
     },
     async refresh() { runtimeListener({ type: "refresh" }); await flush(); },
+    async domReady() {
+      document.documentElement = root;
+      document.readyState = "interactive";
+      for (const callback of document.events.get("DOMContentLoaded") ?? []) callback({});
+      await flush();
+    },
     async mutate() {
       for (const observer of [...observers]) observer.callback([{ type: "childList", target: document.body }]);
       await flush();
@@ -393,6 +406,131 @@ async function fixture(options = {}) {
     image(width, height) { const item = new Element("img", width, height); media.push(item); return item; }
   };
 }
+
+async function assertArrowsLocked(f) {
+  const decisions = f.count("decision");
+  const clicks = f.clicks;
+  for (const key of ["ArrowRight", "ArrowLeft"]) {
+    const event = await f.keydown(key);
+    assert.equal(event.defaultPrevented, true, key);
+    assert.equal(event.immediatePropagationStopped, true, "Instagram window handlers must not receive " + key);
+  }
+  assert.equal(f.count("decision"), decisions);
+  assert.equal(f.clicks, clicks);
+}
+
+test("Five-tab arrows are intercepted at document start, before DOM and worker readiness", async () => {
+  assert.equal(manifest.content_scripts.find(script => script.js.includes("content.js")).run_at, "document_start");
+  const gate = Promise.withResolvers();
+  const f = await fixture({ url: queueUrl, loading: true, waitForState: gate.promise,
+    state: { fiveTab: true }, bookmarks: [{ saved: true }] });
+  let instagramKeys = 0;
+  f.window.addEventListener("keydown", () => instagramKeys++);
+  await assertArrowsLocked(f);
+  await f.domReady();
+  await assertArrowsLocked(f);
+  gate.resolve();
+  await f.tick(500);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.clicks, 0);
+  await f.keydown("ArrowRight");
+  assert.equal(f.count("decision"), 1);
+  assert.equal(instagramKeys, 0);
+});
+
+test("Five-tab loading discards both arrows until media arrives, even after the polling deadline", async () => {
+  const f = await fixture({ text: "", state: { fiveTab: true } });
+  assert.match(f.element("status").textContent, /Loading reel/);
+  await assertArrowsLocked(f);
+  await f.tick(11000);
+  await assertArrowsLocked(f);
+  const video = f.video();
+  video.readyState = 2;
+  await f.mediaEvent("loadedmetadata", video);
+  assert.equal(f.element("status").textContent, "");
+  assert.equal(f.count("decision"), 0);
+  assert.equal((await f.keydown("ArrowLeft", { repeat: true })).immediatePropagationStopped, true);
+  await f.keydown("ArrowRight");
+  assert.deepEqual(f.messages.filter(m => m.type === "decision").map(m => m.decision), ["kept"]);
+});
+
+test("A preload whose media disappears must be ready again after promotion", async () => {
+  const f = await fixture({ text: "", hidden: true, media: true, state: { current: false, fiveTab: true } });
+  assert.equal(f.count("pageAvailable"), 1);
+  f.media.length = 0;
+  f.state.current = true;
+  await f.visible();
+  await assertArrowsLocked(f);
+  const video = f.video();
+  video.readyState = 0;
+  await f.mediaEvent("play", video);
+  await assertArrowsLocked(f);
+  assert.match(f.element("status").textContent, /Loading reel/);
+  video.readyState = 2;
+  await f.mediaEvent("loadeddata", video);
+  assert.equal(f.element("status").textContent, "");
+  await f.keydown("ArrowRight");
+  assert.equal(f.count("decision"), 1);
+});
+
+test("Dropping the queue fragment keeps the same reel protected during resync", async () => {
+  const options = { url: queueUrl, text: "", state: { fiveTab: true }, bookmarks: [{ saved: true }] };
+  const f = await fixture(options);
+  f.location.hash = "";
+  await assertArrowsLocked(f);
+  const gate = Promise.withResolvers();
+  options.waitForState = gate.promise;
+  await f.tick(500);
+  await assertArrowsLocked(f);
+  gate.resolve();
+  await f.tick(0);
+  assert.equal(f.clicks, 0);
+  await f.keydown("ArrowRight");
+  assert.equal(f.count("decision"), 1);
+});
+
+test("A visible preload blocks arrows through promotion and a pending Unsave", async () => {
+  const options = { hidden: true, text: "", state: { current: false, fiveTab: true },
+    bookmarks: [{ saved: true, transitionDelayMs: 300 }] };
+  const f = await fixture(options);
+  assert.equal(f.count("pageAvailable"), 1);
+  const gate = Promise.withResolvers();
+  options.waitForState = gate.promise;
+  f.state.current = true;
+  await f.visible();
+  await assertArrowsLocked(f);
+  gate.resolve();
+  await f.tick(0);
+  assert.equal(f.count("decision"), 0);
+  assert.equal(f.clicks, 0);
+  await f.keydown("ArrowLeft");
+  assert.equal(f.clicks, 1);
+  await assertArrowsLocked(f);
+  await f.tick(320);
+  assert.deepEqual(f.messages.filter(m => m.type === "decision").map(m => m.decision), ["unsaved"]);
+});
+
+test("The five-tab guard respects editing, modifiers, the grip, browsing, and loss of ownership", async () => {
+  const f = await fixture({ text: "", state: { fiveTab: true } });
+  for (const extra of [{ ctrlKey: true }, { shiftKey: true }, { altKey: true }, { metaKey: true },
+    { isTrusted: false }, { target: { closest() { return {}; } } }]) {
+    assert.equal((await f.keydown("ArrowLeft", extra)).propagationStopped, undefined);
+  }
+  f.shadow.activeElement = f.element("grip");
+  await f.keydown("ArrowRight");
+  assert.equal(f.positionWrites.length, 1);
+  f.shadow.activeElement = null;
+  f.location.pathname = "/reel/elsewhere/";
+  assert.equal((await f.keydown("ArrowRight")).propagationStopped, undefined);
+  assert.equal(f.count("decision"), 0);
+  for (const options of [{ loading: true }, { url: queueUrl }]) {
+    const other = await fixture({ ...options, state: { current: false, detectUnavailable: false } });
+    assert.equal((await other.keydown("ArrowLeft")).propagationStopped, undefined);
+  }
+  const single = await fixture({ text: "" });
+  await single.keydown("ArrowRight");
+  assert.equal(single.count("decision"), 1);
+});
 
 test("Right Arrow keeps the current post and Left Arrow verifies Unsave", async () => {
   for (const [key, decision, clicks] of [["ArrowRight", "kept", 0], ["ArrowLeft", "unsaved", 1]]) {

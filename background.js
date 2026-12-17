@@ -1,6 +1,9 @@
 import { mediaId } from "./export.mjs";
 
 const link = (data, id) => `https://www.instagram.com/${Object.hasOwn(data.types ?? {}, id) ? data.types[id] : "reel"}/${id}/`;
+// A fragment lets the document-start listener block early arrows while state
+// is in flight. Only the session slot and media ID authorize review actions.
+const launchUrl = (data, id, size) => link(data, id) + (size === 5 ? "#isr-queue" : "");
 const schema = 1;
 const replayFields = ["replayIndex", "replayId", "replayDeferred", "replayReviewed", "replayProgress"];
 const UNSUPPORTED_DATA_MESSAGE = "Saved data is from an unsupported version. Re-import your export to continue.";
@@ -193,23 +196,24 @@ function nextId(run, data, reserved = []) {
   return ids.find(id => !reserved.includes(id) && !run.slots.some(slot => slot.id === id));
 }
 
-async function fill(run, data, reuse, reserved) {
+async function fill(run, data, { reuse, reserved, queueSize = run.size } = {}) {
   while (run.slots.length < run.size) {
     const id = nextId(run, data, reserved);
     if (!id) break;
     const active = !run.slots.length;
+    const url = launchUrl(data, id, queueSize);
     let tab;
     if (reuse !== undefined) {
-      tab = await chrome.tabs.update(reuse, { url: link(data, id), active: true, muted: false });
+      tab = await chrome.tabs.update(reuse, { url, active: true, muted: false });
       reuse = undefined;
     } else if (active) {
-      tab = await chrome.tabs.create({ windowId: run.windowId, url: link(data, id), active: true });
+      tab = await chrome.tabs.create({ windowId: run.windowId, url, active: true });
     } else {
       // Mute before starting the Instagram navigation so preloads cannot leak audio.
       tab = await chrome.tabs.create({ windowId: run.windowId, url: "about:blank", active: false });
       try {
         await chrome.tabs.update(tab.id, { muted: true });
-        tab = await chrome.tabs.update(tab.id, { url: link(data, id) });
+        tab = await chrome.tabs.update(tab.id, { url });
       } catch (error) {
         await chrome.tabs.remove(tab.id).catch(() => {});
         throw error;
@@ -305,7 +309,7 @@ async function recyclePlayedTab(run, data, first, next) {
   if (!tab || tab.active || tab.pinned || tab.windowId !== run.windowId ||
       mediaId(tab.pendingUrl || tab.url) !== first.id) return false;
   // Chrome can let a previously played tab load another video while hidden.
-  const waiting = await chrome.tabs.update(tab.id, { url: link(data, next), muted: true }).catch(() => null);
+  const waiting = await chrome.tabs.update(tab.id, { url: launchUrl(data, next, run.size), muted: true }).catch(() => null);
   if (!waiting) return false;
   run.slots.push(reviewSlot(data, next, tab.id));
   await saveRun(run);
@@ -348,7 +352,7 @@ async function advance(run, data, first, { keepFinished = false, playedVideo = f
     await chrome.tabs.update(first.tab, { muted: false }).catch(() => {});
   }
   if (run.size === 1 && next) {
-    await fill(run, data, first.tab);
+    await fill(run, data, { reuse: first.tab });
   } else if (run.size > 1) {
     if (run.slots.length) {
       await chrome.tabs.update(run.slots[0].tab, { active: true, muted: Boolean(run.muted) }).catch(() => {});
@@ -411,7 +415,7 @@ async function markUnavailable(message, sender, run, data, undo) {
   // Restored items belong to the Undo tab until the user decides on them.
   const reserved = [];
   for (let item = undo; item; item = item.next) reserved.push(item.id);
-  await fill(run, data, undefined, reserved);
+  await fill(run, data, { reserved });
   await refresh(run);
   return { done: false };
 }
@@ -489,7 +493,7 @@ async function handleStart(message, { run, undo, data }) {
       if (mediaId(tab.pendingUrl || tab.url) !== first.id) {
         first.navigation = { url: link(data, first.id) };
         await saveRun(run);
-        await chrome.tabs.update(first.tab, { url: link(data, first.id) });
+        await chrome.tabs.update(first.tab, { url: launchUrl(data, first.id, run.size) });
       }
     }
     await refresh(run, true);
@@ -511,7 +515,7 @@ async function handleStart(message, { run, undo, data }) {
     }
     const size = current.size;
     current.size = 1;
-    await fill(current, data);
+    await fill(current, data, { queueSize: size });
     current.size = size;
     await saveRun(current);
     await Promise.all(run.slots.map(slot => closeSlot(slot, true)));
@@ -536,6 +540,7 @@ async function handleState(sender, { run, data, undo, undoCount, first, onUndoIt
   const { total, kept, unsaved, unavailable, later } = counts(data);
   const notice = onUndoItem ? 0 : await noticeCount();
   return { current: true, canUndo: (!undo || onUndoItem) && undoCount > 0,
+    ...(!onUndoItem && run.size === 5 && { fiveTab: true }),
     detectUnavailable: !onUndoItem && undo?.tab !== sender.tab.id,
     rereviewing: Boolean(onUndoItem), undoInProgress: Boolean(undo && !onUndoItem),
     muted: Boolean(onUndoItem ? undo.muted : run.muted),
@@ -551,6 +556,8 @@ async function otherPageState(message, sender, { run, undo, canUndo, finished })
   }
   const notice = finished ? await noticeCount() : 0;
   return { current: false, canUndo, finished,
+    ...(message.type === "state" && queued && !redirected && run.size === 5 &&
+      undo?.tab !== sender.tab.id && { fiveTab: true }),
     detectUnavailable: queued && undo?.tab !== sender.tab.id,
     ...(notice > 0 ? { notice } : {}) };
 }
@@ -728,14 +735,14 @@ async function finishUndoDecision(decision, { data, first, undo, run, tab }) {
   await chrome.storage.session.remove("undo");
   if (first) {
     if (advanceInterrupted) return advance(run, data, reviewSlot(data, item.id, item.tab));
-    const returnUrl = mediaId(undo.returnUrl) === first.id ? undo.returnUrl : link(data, first.id);
+    const returnUrl = mediaId(undo.returnUrl) === first.id ? undo.returnUrl : launchUrl(data, first.id, run.size);
     await chrome.tabs.update(first.tab, { url: returnUrl, active: true, muted: Boolean(run.muted) });
     await fill(run, data);
     return { done: false };
   }
   if (decision === "later" || (undo.resumeDeferred && (data.replayId ? replayIds(data) : pendingIds(data)).length)) {
     const current = { size: 1, windowId: tab.windowId, slots: [] };
-    await fill(current, data, item.tab);
+    await fill(current, data, { reuse: item.tab });
     await refresh(current);
     return { done: false };
   }

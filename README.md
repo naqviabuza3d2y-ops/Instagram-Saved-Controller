@@ -97,6 +97,8 @@ If an update fails, read the console error and leave Chrome on the existing vers
 
 Shortcuts are ignored while you are typing in a text field. You can also drag the review bar by its grip, or focus the grip and use the arrow keys.
 
+In the five-tab queue, the extension discards Left and Right presses while an item loads, tabs switch, or a decision is in progress. Wait for **Loading reel…** or **Loading post…** to clear, then press the key again. Holding an arrow won't apply a decision to the next item.
+
 ### What each decision does
 
 - **Keep** records the decision and moves on. Nothing changes on Instagram.

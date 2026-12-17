@@ -9,6 +9,7 @@
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [{
     "matches": ["https://www.instagram.com/*"],
-    "js": ["content.js"]
+    "js": ["content.js"],
+    "run_at": "document_start"
   }]
 }

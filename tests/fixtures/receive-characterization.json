@@ -243,7 +243,8 @@
       "current": false,
       "canUndo": false,
       "finished": null,
-      "detectUnavailable": true
+      "detectUnavailable": true,
+      "fiveTab": true
     },
     "effects": [
       {
@@ -277,7 +278,8 @@
             "current": false,
             "canUndo": false,
             "finished": null,
-            "detectUnavailable": true
+            "detectUnavailable": true,
+            "fiveTab": true
           }
         ]
       }
@@ -5090,7 +5092,7 @@
         "args": [
           {
             "windowId": 1,
-            "url": "https://www.instagram.com/p/a/",
+            "url": "https://www.instagram.com/p/a/#isr-queue",
             "active": true
           }
         ]
@@ -5139,7 +5141,7 @@
         "args": [
           5,
           {
-            "url": "https://www.instagram.com/reel/b/"
+            "url": "https://www.instagram.com/reel/b/#isr-queue"
           }
         ]
       },
@@ -5194,7 +5196,7 @@
         "args": [
           6,
           {
-            "url": "https://www.instagram.com/tv/c/"
+            "url": "https://www.instagram.com/tv/c/#isr-queue"
           }
         ]
       },
@@ -5320,7 +5322,7 @@
           "active": true,
           "pinned": false,
           "muted": false,
-          "url": "https://www.instagram.com/p/a/"
+          "url": "https://www.instagram.com/p/a/#isr-queue"
         },
         {
           "id": 5,
@@ -5328,7 +5330,7 @@
           "active": false,
           "pinned": false,
           "muted": true,
-          "url": "https://www.instagram.com/reel/b/"
+          "url": "https://www.instagram.com/reel/b/#isr-queue"
         },
         {
           "id": 6,
@@ -5336,7 +5338,7 @@
           "active": false,
           "pinned": false,
           "muted": true,
-          "url": "https://www.instagram.com/tv/c/"
+          "url": "https://www.instagram.com/tv/c/#isr-queue"
         }
       ]
     }
@@ -6219,7 +6221,7 @@
         "args": [
           {
             "windowId": 1,
-            "url": "https://www.instagram.com/p/a/",
+            "url": "https://www.instagram.com/p/a/#isr-queue",
             "active": true
           }
         ]
@@ -6324,7 +6326,7 @@
         "args": [
           5,
           {
-            "url": "https://www.instagram.com/reel/b/"
+            "url": "https://www.instagram.com/reel/b/#isr-queue"
           }
         ]
       },
@@ -6379,7 +6381,7 @@
         "args": [
           6,
           {
-            "url": "https://www.instagram.com/tv/c/"
+            "url": "https://www.instagram.com/tv/c/#isr-queue"
           }
         ]
       },
@@ -6542,7 +6544,7 @@
           "active": true,
           "pinned": false,
           "muted": false,
-          "url": "https://www.instagram.com/p/a/"
+          "url": "https://www.instagram.com/p/a/#isr-queue"
         },
         {
           "id": 5,
@@ -6550,7 +6552,7 @@
           "active": false,
           "pinned": false,
           "muted": true,
-          "url": "https://www.instagram.com/reel/b/"
+          "url": "https://www.instagram.com/reel/b/#isr-queue"
         },
         {
           "id": 6,
@@ -6558,7 +6560,7 @@
           "active": false,
           "pinned": false,
           "muted": true,
-          "url": "https://www.instagram.com/tv/c/"
+          "url": "https://www.instagram.com/tv/c/#isr-queue"
         }
       ]
     }
@@ -10492,7 +10494,7 @@
         "args": [
           4,
           {
-            "url": "https://www.instagram.com/p/a/"
+            "url": "https://www.instagram.com/p/a/#isr-queue"
           }
         ]
       },
@@ -10652,7 +10654,7 @@
           "active": false,
           "pinned": false,
           "muted": true,
-          "url": "https://www.instagram.com/p/a/"
+          "url": "https://www.instagram.com/p/a/#isr-queue"
         }
       ]
     }
