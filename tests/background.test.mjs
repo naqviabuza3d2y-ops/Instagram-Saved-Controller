@@ -256,7 +256,8 @@ for (const size of [1, 5]) {
     await f.decide("unsaved");
     await f.decide("unsaved");
     const tab = f.session.run.slots[0].tab;
-    assert.equal(f.tabs.get(tab).url, url("c"));
+    const interruptedUrl = url("c") + (size === 5 ? "#isr-queue" : "");
+    assert.equal(f.tabs.get(tab).url, interruptedUrl);
     assert.deepEqual(await f.content("undo"), {});
     assert.equal(f.tabs.get(tab).url, url("b"));
     assert.deepEqual(await f.content("state"), { restoring: true });
@@ -279,7 +280,7 @@ for (const size of [1, 5]) {
     assert.equal(state.detectUnavailable, false);
     assert.equal(state.restoring, undefined);
     await f.decide("unsaved");
-    assert.equal(f.tabs.get(tab).url, url("c"));
+    assert.equal(f.tabs.get(tab).url, interruptedUrl);
     assert.equal((await f.content("state")).current, true);
     assert.equal(f.session.undo, undefined);
     assert.deepEqual(f.data.decisions, { a: "kept", b: "unsaved" });
@@ -421,6 +422,28 @@ test("Chained Undo after completion reviews all five restores before returning t
   assert.equal(f.data.decisions.a, "unsaved");
 });
 
+test("Only five-tab queue permalinks get startup hints and confirmed arrow protection", async () => {
+  const f = fixture(["a", "b", "c", "d", "e", "f"]);
+  await f.start(1);
+  assert.equal(f.tabs.get(f.session.run.slots[0].tab).url, url("a"));
+  assert.equal((await f.content("state")).fiveTab, undefined);
+  await f.start(5, "restart");
+  for (const slot of f.session.run.slots) {
+    assert.equal(f.tabs.get(slot.tab).url, url(slot.id) + "#isr-queue");
+    assert.equal((await f.from(slot.tab, "state")).fiveTab, true);
+  }
+  await f.decide("kept");
+  assert.equal((await f.content("state")).fiveTab, true);
+  assert.equal(f.tabs.get(f.session.run.slots.at(-1).tab).url, url("f") + "#isr-queue");
+  const first = f.session.run.slots[0];
+  await f.redirect(first.tab, url("elsewhere"));
+  assert.equal((await f.content("state")).fiveTab, undefined);
+  await f.start(5);
+  assert.equal(f.tabs.get(first.tab).url, url(first.id) + "#isr-queue");
+  await f.content("undo");
+  assert.equal((await f.content("state")).fiveTab, undefined);
+});
+
 test("Five-tab handoff recycles a played tab muted behind the next review item", async () => {
   const f = fixture(["a", "b", "c", "d", "e", "f"]);
   await f.start(5);
@@ -432,7 +455,7 @@ test("Five-tab handoff recycles a played tab muted behind the next review item",
   const waiting = f.tabs.get(outgoing.tab);
   assert.equal(waiting.active, false);
   assert.equal(waiting.muted, true);
-  assert.equal(waiting.url, url("f"));
+  assert.equal(waiting.url, url("f") + "#isr-queue");
   assert.equal(f.tabs.get(next.tab).active, true);
   assert.equal(f.tabs.size, 5);
 });
